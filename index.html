@@ -164,6 +164,7 @@
     to { opacity: 1; transform: translate(-50%, 0); }
   }
   #orientationGate .orientation-card {
+    position: relative;
     width: 100%;
     padding: 15px 16px 14px;
     border: 1px solid rgba(168,124,75,.48);
@@ -175,6 +176,24 @@
       inset 0 0 38px rgba(98,226,179,.035);
     text-align: center;
     pointer-events: auto;
+  }
+  .orientation-close {
+    position: absolute;
+    top: 7px;
+    right: 8px;
+    width: 30px;
+    height: 30px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: #8e978c;
+    font: 24px/1 Georgia, serif;
+    cursor: pointer;
+  }
+  .orientation-close:hover,
+  .orientation-close:focus-visible {
+    outline: 0;
+    color: #f2d894;
   }
   .orientation-glyph {
     position: relative;
@@ -3229,6 +3248,7 @@
 <div id="stage"></div>
 <div id="orientationGate" role="region" aria-label="横屏推荐" aria-hidden="true">
   <div class="orientation-card">
+    <button class="orientation-close" id="btnOrientationClose" type="button" aria-label="关闭横屏推荐">×</button>
     <div class="orientation-glyph" aria-hidden="true"></div>
     <span>LANDSCAPE RECOMMENDED</span>
     <strong>推荐横屏</strong>

@@ -7,6 +7,7 @@
   const touchQuery = window.matchMedia('(pointer: coarse)');
   const portraitQuery = window.matchMedia('(orientation: portrait)');
   const recommendation = document.getElementById('orientationGate');
+  const recommendationClose = document.getElementById('btnOrientationClose');
   const recommendationPortrait = document.getElementById('btnRecommendationPortrait');
   const recommendationLandscape = document.getElementById('btnRecommendationLandscape');
   const orientationSettingsButton = document.getElementById('btnOrientationSettings');
@@ -190,6 +191,12 @@
     hideRecommendation();
   });
   orientationSettingsButton?.addEventListener('click', openDisplaySettings);
+  recommendationClose?.addEventListener('click', hideRecommendation);
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !recommendation?.classList.contains('show')) return;
+    event.preventDefault();
+    hideRecommendation();
+  });
   document.addEventListener('pointerdown', (event) => {
     if (recommendation?.contains(event.target)) return;
     hideRecommendation();
