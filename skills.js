@@ -228,8 +228,10 @@
     }
   }
 
+  const tabNames = new Set(tabs.map((tab) => tab.dataset.settingsTab));
+
   function activateTab(name, focus = false) {
-    if (name !== 'audio' && name !== 'skills') return;
+    if (!tabNames.has(name)) return;
     activeTab = name;
     tabs.forEach((tab) => {
       const selected = tab.dataset.settingsTab === name;
@@ -246,7 +248,9 @@
     if (focus) {
       const target = name === 'skills'
         ? skillList?.querySelector('.skill-install:not(:disabled)')
-        : document.getElementById('musicVolumeSlider');
+        : (name === 'display'
+          ? document.getElementById('btnLandscapeMode')
+          : document.getElementById('musicVolumeSlider'));
       target?.focus({ preventScroll: true });
     }
   }
@@ -256,6 +260,7 @@
       return skillList?.querySelector('.skill-install:not(:disabled)') ||
         tabs.find((tab) => tab.dataset.settingsTab === 'skills');
     }
+    if (activeTab === 'display') return document.getElementById('btnLandscapeMode');
     return document.getElementById('musicVolumeSlider');
   }
 

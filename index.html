@@ -2,7 +2,7 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8" />
-<meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>吞噬之蛇</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2307110c'/%3E%3Cpath d='M13 37c8 0 8-13 17-13s8 13 17 13 7-8 7-8' fill='none' stroke='%2362e2b3' stroke-width='8' stroke-linecap='round'/%3E%3Ccircle cx='51' cy='29' r='7' fill='%2362e2b3'/%3E%3Ccircle cx='53' cy='27' r='1.6' fill='white'/%3E%3C/svg%3E">
 <style>
@@ -142,6 +142,114 @@
       radial-gradient(ellipse at 50% 50%, transparent 50%, rgba(0,0,0,.22) 100%);
   }
   canvas { display: block; }
+
+  #orientationGate {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    place-items: center;
+    padding:
+      max(24px, env(safe-area-inset-top))
+      max(24px, env(safe-area-inset-right))
+      max(24px, env(safe-area-inset-bottom))
+      max(24px, env(safe-area-inset-left));
+    background:
+      radial-gradient(circle at 50% 42%, rgba(52, 136, 102, .18), transparent 34%),
+      repeating-linear-gradient(0deg, rgba(229,189,104,.018) 0 1px, transparent 1px 54px),
+      #030805;
+    color: var(--paper);
+  }
+  #orientationGate .orientation-card {
+    width: min(330px, 100%);
+    padding: 26px 22px;
+    border: 1px solid rgba(168,124,75,.48);
+    background:
+      linear-gradient(135deg, rgba(229,189,104,.07), transparent 42%),
+      rgba(5,14,9,.9);
+    box-shadow:
+      0 24px 70px rgba(0,0,0,.58),
+      inset 0 0 38px rgba(98,226,179,.035);
+    text-align: center;
+  }
+  .orientation-glyph {
+    position: relative;
+    width: 78px;
+    height: 48px;
+    margin: 0 auto 20px;
+    border: 1px solid rgba(229,189,104,.64);
+    border-radius: 6px;
+    background: rgba(98,226,179,.035);
+    transform: rotate(-7deg);
+  }
+  .orientation-glyph::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 23px;
+    height: 39px;
+    border: 1px solid rgba(229,189,104,.26);
+    border-radius: 3px;
+    transform: translate(-50%, -50%);
+  }
+  .orientation-glyph::after {
+    content: "↻";
+    position: absolute;
+    right: -18px;
+    top: -20px;
+    color: var(--jade);
+    font: 30px/1 Georgia, serif;
+    text-shadow: 0 0 16px rgba(98,226,179,.38);
+  }
+  .orientation-card span {
+    display: block;
+    margin-bottom: 8px;
+    color: rgba(98,226,179,.7);
+    font: 8px/1 Georgia, serif;
+    letter-spacing: .28em;
+    text-indent: .28em;
+  }
+  .orientation-card strong {
+    display: block;
+    color: #ead39b;
+    font-family: var(--display);
+    font-size: 25px;
+    letter-spacing: .08em;
+  }
+  .orientation-card small {
+    display: block;
+    margin-top: 10px;
+    color: #93988b;
+    font-size: 12px;
+    line-height: 1.7;
+  }
+  .orientation-settings-link {
+    min-height: 36px;
+    margin-top: 16px;
+    padding: 0 16px;
+    border: 1px solid rgba(168,124,75,.42);
+    background: rgba(5,14,9,.72);
+    color: #d8cfb5;
+    font-family: var(--ui);
+    font-size: 11px;
+    letter-spacing: .08em;
+    cursor: pointer;
+  }
+  .orientation-settings-link:hover,
+  .orientation-settings-link:focus-visible {
+    outline: 0;
+    border-color: var(--jade);
+    color: #effff7;
+    background: rgba(18,74,56,.72);
+  }
+  body.settings-open #orientationGate { display: none !important; }
+  @media (orientation: portrait) and (pointer: coarse) {
+    #orientationGate { display: grid; }
+  }
+  @media (orientation: portrait) {
+    html.touch-portrait #orientationGate { display: grid; }
+  }
 
   .hud { position: fixed; z-index: 10; pointer-events: none; user-select: none; }
   .panel {
@@ -1003,6 +1111,97 @@
     box-shadow: 0 0 12px rgba(214,180,110,.45);
   }
   .settings-panel[hidden] { display: none !important; }
+  .landscape-setting {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 24px;
+    padding: 22px;
+    border: 1px solid rgba(143,114,72,.22);
+    background:
+      linear-gradient(120deg, rgba(98,226,179,.055), transparent 45%),
+      rgba(3,10,6,.44);
+  }
+  .landscape-setting-copy span {
+    display: block;
+    color: rgba(98,226,179,.66);
+    font: 8px/1 Georgia, serif;
+    letter-spacing: .25em;
+  }
+  .landscape-setting-copy strong {
+    display: block;
+    margin-top: 7px;
+    color: #ead39b;
+    font-family: var(--display);
+    font-size: 23px;
+    font-weight: 600;
+    letter-spacing: .08em;
+  }
+  .landscape-setting-copy p {
+    margin: 8px 0 0;
+    color: #838b80;
+    font-size: 11px;
+    line-height: 1.6;
+  }
+  .landscape-mode-button {
+    min-width: 176px;
+    min-height: 62px;
+    padding: 9px 14px;
+    border: 1px solid rgba(168,124,75,.52);
+    background:
+      linear-gradient(120deg, rgba(229,189,104,.07), transparent 55%),
+      rgba(5,14,9,.78);
+    color: #e7ddc1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 11px;
+    font-family: var(--ui);
+    cursor: pointer;
+    transition: border-color .15s ease, background .15s ease, transform .15s ease;
+  }
+  .landscape-mode-button:hover:not(:disabled),
+  .landscape-mode-button:focus-visible {
+    outline: 0;
+    border-color: var(--jade);
+    background: rgba(18,74,56,.72);
+    transform: translateY(-1px);
+  }
+  .landscape-mode-button.is-active {
+    border-color: rgba(98,226,179,.7);
+    background: rgba(17,67,51,.7);
+    color: #dfffee;
+  }
+  .landscape-mode-button:disabled {
+    opacity: .45;
+    cursor: not-allowed;
+  }
+  .landscape-mode-icon {
+    color: var(--jade);
+    font: 27px/1 Georgia, serif;
+  }
+  .landscape-mode-button b,
+  .landscape-mode-button small { display: block; text-align: left; }
+  .landscape-mode-button b { font-size: 13px; letter-spacing: .08em; }
+  .landscape-mode-button small {
+    margin-top: 3px;
+    color: #7f887e;
+    font-size: 8px;
+    letter-spacing: .05em;
+  }
+  .landscape-mode-status {
+    min-height: 18px;
+    margin: 12px 0 0;
+    color: #aab9ad;
+    font-size: 10px;
+    line-height: 1.5;
+  }
+  .landscape-mode-status.is-active { color: #8ee9c7; }
+  .landscape-mode-tip {
+    margin: 5px 0 0;
+    color: #6f776d;
+    font-size: 9px;
+  }
   .skill-settings-intro {
     display: flex;
     justify-content: space-between;
@@ -2518,6 +2717,13 @@
     .settings-copy { margin-bottom: 22px; font-size: 11px; }
     .settings-tabs { margin-bottom: 19px; }
     .settings-tab { min-width: 82px; padding: 0 11px; font-size: 15px; }
+    .landscape-setting {
+      grid-template-columns: 1fr;
+      gap: 14px;
+      padding: 16px;
+    }
+    .landscape-setting-copy strong { white-space: nowrap; }
+    .landscape-mode-button { width: 100%; min-width: 0; }
     #skillSettingsList { grid-template-columns: 1fr; }
     .skill-settings-intro { margin-bottom: 12px; }
     .skill-card {
@@ -2532,6 +2738,365 @@
     .skill-card-state { grid-column: 1 / -1; margin-top: 10px; }
     .volume-row { font-size: 18px; }
     .volume-hint { margin-top: 17px; }
+  }
+
+  @media (orientation: landscape) and (max-height: 600px) and (max-width: 1100px) {
+    /* Phone landscape: compact HUDs stay at the edges and leave the arena clear. */
+    #stats {
+      top: max(6px, env(safe-area-inset-top));
+      left: max(6px, env(safe-area-inset-left));
+      width: min(32vw, 220px);
+      min-width: 0;
+      max-width: 220px;
+      display: grid;
+      grid-template-columns: repeat(5, minmax(0, 1fr));
+      gap: 0;
+      padding: 5px 6px 4px;
+      border-color: rgba(168,124,75,.24);
+      background: linear-gradient(180deg, rgba(4,11,7,.5), rgba(4,11,7,.08));
+    }
+    #stats::before { display: none; }
+    #stats .row {
+      min-width: 0;
+      flex-direction: column;
+      align-items: flex-start;
+      justify-content: center;
+      gap: 1px;
+      padding: 0 4px;
+      border-left: 1px solid rgba(168,124,75,.14);
+      font-size: clamp(7.5px, .9vw, 8px);
+      line-height: 1.05;
+      letter-spacing: 0;
+      white-space: nowrap;
+    }
+    #stats .row:first-child { border-left: 0; padding-left: 0; }
+    #stats .row:last-of-type { padding-right: 0; }
+    #stats .row b {
+      font-size: clamp(10px, 1.2vw, 11px);
+      line-height: 1.05;
+    }
+    #hpbar {
+      grid-column: 1 / -1;
+      height: 4px;
+      margin-top: 4px;
+    }
+    #objective {
+      grid-column: 1 / -1;
+      min-width: 0;
+      margin-top: 3px;
+      padding-top: 3px;
+      overflow: hidden;
+      font-size: clamp(7.5px, .8vw, 8px);
+      line-height: 1.1;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    #toast {
+      grid-column: 1 / -1;
+      margin-top: 4px;
+      padding: 4px 5px;
+      font-size: 7px;
+      line-height: 1.3;
+    }
+    #toast b { margin-top: 1px; font-size: 8px; }
+
+    #mode {
+      top: max(6px, env(safe-area-inset-top));
+      right: max(6px, env(safe-area-inset-right));
+      max-width: 112px;
+      padding: 4px 6px;
+      overflow: hidden;
+      font-size: clamp(7.5px, .8vw, 8px);
+      line-height: 1.2;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    #gameMenu {
+      top: calc(max(6px, env(safe-area-inset-top)) + 22px);
+      right: max(6px, env(safe-area-inset-right));
+      gap: 3px;
+    }
+    #gameMenu .menu-action {
+      min-height: 21px;
+      padding: 0 5px;
+      font-size: 7px;
+      letter-spacing: .03em;
+    }
+    #skillHud {
+      top: calc(max(6px, env(safe-area-inset-top)) + 48px);
+      right: max(6px, env(safe-area-inset-right));
+      width: 146px;
+      padding: 3px;
+      background: rgba(4,11,7,.72);
+    }
+    .skill-hud-item {
+      grid-template-columns: 15px minmax(0, 1fr) auto;
+      min-height: 22px;
+      gap: 4px;
+      padding: 2px 2px;
+    }
+    .skill-hud-orb { width: 13px; height: 13px; }
+    .skill-hud-copy { gap: 0; }
+    .skill-hud-copy b { font-size: clamp(8.5px, .9vw, 9px); letter-spacing: .02em; }
+    .skill-hud-copy small { display: none; }
+    .skill-hud-state {
+      grid-column: auto;
+      font-size: clamp(7.5px, .8vw, 8.5px);
+      text-align: right;
+    }
+
+    #bossbar {
+      top: max(6px, env(safe-area-inset-top));
+      width: min(205px, 31vw);
+      padding: 4px 7px 5px;
+      overflow: hidden;
+    }
+    #bossbar .bname {
+      margin-bottom: 3px;
+      overflow: hidden;
+      font-size: 7.5px;
+      letter-spacing: .08em;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    #bossbar .bshield {
+      margin: -1px 0 3px;
+      overflow: hidden;
+      font-size: 6px;
+      letter-spacing: .02em;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    #bossbar .bbar { height: 5px; }
+    #help { display: none; }
+    #levelIntro {
+      width: min(370px, 62vw);
+      padding: 10px 14px;
+    }
+    #levelIntro span { font-size: 6.5px; letter-spacing: .22em; }
+    #levelIntro strong { margin-top: 5px; font-size: 17px; }
+    #levelIntro small { margin-top: 4px; font-size: 8px; }
+
+    #touchControls {
+      display: flex;
+      bottom: max(7px, env(safe-area-inset-bottom));
+      padding: 0 max(9px, env(safe-area-inset-left));
+    }
+    .touch-pad {
+      width: 128px;
+      height: 102px;
+      grid-template-columns: repeat(3, 42px);
+      grid-template-rows: repeat(3, 32px);
+      gap: 1px;
+    }
+    .touch-key { width: 42px; height: 32px; font-size: 12px; }
+    .touch-center { margin: 10px; }
+    .touch-actions { max-width: 142px; gap: 5px; }
+    .touch-action { width: 48px; height: 48px; font-size: 10px; }
+    .touch-shield { width: 46px; height: 46px; font-size: 10px; }
+    .touch-speed { width: 42px; height: 42px; font-size: 9px; }
+    .touch-fire { width: 64px; height: 64px; font-size: 11px; }
+    .touch-action small,
+    .touch-fire small,
+    .touch-shield small,
+    .touch-speed small { margin-bottom: 2px; font-size: 6px; }
+
+    #overlay .card {
+      width: min(520px, calc(100vw - 24px));
+      min-width: 0;
+      padding: 14px 18px;
+    }
+    #overlay h1 { margin-bottom: 5px; font-size: 22px; }
+    #overlay p { margin: 3px 0; font-size: 9px; }
+    #overlay .big { margin: 5px 0 2px; font-size: 25px; }
+    #overlay .rating-stars { font-size: 28px; }
+    #overlay #ovtime { margin-bottom: 4px; font-size: 17px; }
+    #overlay .hint { margin-top: 6px; font-size: 8px; }
+    .overlay-actions { gap: 5px; margin-top: 8px; }
+    .overlay-actions .menu-action {
+      min-width: 86px;
+      min-height: 28px;
+      font-size: 8px;
+    }
+
+    /* Main menu stays a two-column landscape composition. */
+    #startScreen::before {
+      top: 0;
+      width: 100%;
+      height: 100%;
+      border-radius: 0;
+      background:
+        linear-gradient(90deg, rgba(3,7,4,.76) 0%, rgba(3,7,4,.28) 48%, transparent 76%),
+        linear-gradient(180deg, rgba(3,7,4,.2), transparent 35%, rgba(3,7,4,.52));
+    }
+    .st-hero {
+      inset: 0 0 0 43%;
+      height: auto;
+      -webkit-mask-image: linear-gradient(90deg, transparent 0%, #000 20%, #000 100%);
+      mask-image: linear-gradient(90deg, transparent 0%, #000 20%, #000 100%);
+    }
+    .st-hero img {
+      object-position: 72% center;
+      transform: scale(1.02);
+      transform-origin: 72% center;
+    }
+    .st-inner {
+      width: min(420px, 48vw);
+      height: 100%;
+      margin: 0 0 0 max(18px, env(safe-area-inset-left));
+      justify-content: center;
+      padding: 14px 0 24px;
+    }
+    .st-copy { background: none; padding-top: 0; }
+    .st-title { font-size: clamp(40px, 10vh, 62px); }
+    .st-title::after { bottom: -5px; }
+    .st-en {
+      margin-top: 9px;
+      font-size: 9px;
+      letter-spacing: .42em;
+      text-indent: .42em;
+    }
+    .st-divider { margin: 7px 0 10px; }
+    .st-sub { display: none; }
+    .st-start {
+      height: 42px;
+      padding: 0 16px 0 38px;
+      font-size: 20px;
+    }
+    .st-start::before { left: 15px; font-size: 7px; }
+    .st-start::after { right: 10px; width: 30px; }
+    .st-subs {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1px 4px;
+      margin-top: 4px;
+    }
+    .st-sub-btn {
+      min-height: 28px;
+      padding: 0 5px 0 30px;
+      font-size: 11px;
+      letter-spacing: .07em;
+    }
+    .st-sub-btn::before { left: 10px; }
+    .st-sub-btn::after { left: 30px; right: 4px; }
+    .st-sub-btn:hover:not(:disabled),
+    .st-sub-btn:focus-visible { padding-left: 33px; }
+    .st-panel {
+      max-height: 86px;
+      margin-top: 4px;
+      padding: 6px 9px;
+      font-size: 8px;
+      line-height: 1.5;
+    }
+    .st-footer {
+      left: max(18px, env(safe-area-inset-left));
+      right: 14px;
+      bottom: max(4px, env(safe-area-inset-bottom));
+      padding-top: 4px;
+      font-size: 5.5px;
+    }
+    .st-footer span:first-child { display: none; }
+
+    /* Campaign and level maps use the available width instead of a tall page. */
+    .campaign-shell {
+      gap: 5px;
+      padding:
+        max(7px, env(safe-area-inset-top))
+        max(9px, env(safe-area-inset-right))
+        max(5px, env(safe-area-inset-bottom))
+        max(9px, env(safe-area-inset-left));
+    }
+    .campaign-topbar,
+    .region-map-head { gap: 7px; }
+    .campaign-tool,
+    .region-map-progress,
+    .campaign-total {
+      min-height: 26px;
+      padding: 0 7px;
+      font-size: 7px;
+    }
+    .campaign-brand .eyebrow,
+    .region-map-title span { margin-bottom: 2px; font-size: 5.5px; }
+    .campaign-brand h2,
+    .region-map-title h2 { font-size: 20px; letter-spacing: .06em; text-indent: .06em; }
+    .region-map-title p { font-size: 6px; }
+    .campaign-total b,
+    .region-map-progress b { font-size: 11px; }
+    .region-stage { padding: 0; }
+    .region-cards {
+      justify-content: flex-start;
+      gap: 8px;
+      padding: 2px 18px 5px;
+    }
+    .region-card {
+      flex: 0 0 124px;
+      width: 124px;
+      min-width: 124px;
+      height: min(100%, 245px);
+      min-height: 0;
+    }
+    .region-meta { min-height: 35%; padding: 6px; }
+    .region-meta strong { margin-top: 2px; font-size: 15px; }
+    .region-meta small { font-size: 6.5px; }
+    .region-progress { margin-top: 3px; padding-top: 3px; }
+    .region-art { bottom: 34%; height: 44%; }
+    .campaign-legend { min-height: 12px; gap: 9px; font-size: 5.5px; }
+    .level-map-viewport { padding: 0; }
+    .level-stage {
+      width: min(760px, 100%);
+      height: 100%;
+      min-height: 0;
+      aspect-ratio: 1200 / 700;
+    }
+    .level-node { width: 70px; height: 96px; }
+    .node-number { font-size: 7px; }
+    .node-platform { width: 48px; height: 31px; }
+    .node-platform::before { bottom: -5px; height: 7px; }
+    .node-art { width: 38px; height: 28px; }
+    .node-stars { height: 9px; margin-top: 3px; }
+    .node-stars i { font-size: 7px; }
+    .node-label { max-width: 72px; font-size: 6px; }
+    .node-state { font-size: 5.5px; }
+    .level-node.is-boss { width: 118px; height: 145px; }
+    .level-node.is-boss .node-platform { width: 88px; height: 57px; }
+    .level-node.is-boss .node-number { font-size: 9px; }
+    .level-node.is-boss .node-art { width: 72px; height: 52px; }
+    .level-node.is-boss .node-label { max-width: 112px; font-size: 7px; }
+    .level-node.is-boss .node-state { font-size: 6px; }
+    .region-map-footer { min-height: 11px; font-size: 5.5px; }
+
+    .settings-screen { padding: 6px; }
+    .settings-card {
+      width: min(760px, calc(100vw - 12px));
+      max-height: calc(100dvh - 12px);
+      padding: 16px 22px 14px;
+    }
+    .settings-card h2 { font-size: 23px; }
+    .settings-copy { margin-bottom: 9px; font-size: 8px; }
+    .settings-tabs { margin-bottom: 8px; }
+    .settings-tab { min-width: 72px; font-size: 10px; }
+    .landscape-setting {
+      grid-template-columns: minmax(0, 1fr) auto;
+      gap: 12px;
+      padding: 11px;
+    }
+    .landscape-setting-copy strong { margin-top: 4px; font-size: 16px; }
+    .landscape-setting-copy p { margin-top: 4px; font-size: 7.5px; line-height: 1.4; }
+    .landscape-mode-button { min-width: 142px; min-height: 48px; padding: 6px 9px; }
+    .landscape-mode-icon { font-size: 21px; }
+    .landscape-mode-button b { font-size: 10px; }
+    .landscape-mode-status { margin-top: 7px; font-size: 8px; }
+    .landscape-mode-tip { font-size: 7px; }
+    #skillSettingsList { grid-template-columns: 1fr 1fr; gap: 7px; }
+    .skill-card {
+      grid-template-columns: 44px 1fr;
+      column-gap: 8px;
+      padding: 8px;
+    }
+    .skill-orb { width: 38px; height: 38px; margin-top: 4px; }
+    .skill-card-state { margin-top: 5px; }
+    .volume-row { font-size: 12px; }
+    .volume-hint { margin-top: 8px; }
   }
 
   @media (max-height: 650px) and (min-width: 761px) {
@@ -2557,6 +3122,15 @@
 </head>
 <body>
 <div id="stage"></div>
+<div id="orientationGate" role="status" aria-live="polite">
+  <div class="orientation-card">
+    <div class="orientation-glyph" aria-hidden="true"></div>
+    <span>LANDSCAPE ARENA</span>
+    <strong>请横屏游玩</strong>
+    <small>旋转手机后继续<br>横屏可获得更完整的战场视野</small>
+    <button class="orientation-settings-link" id="btnOrientationSettings" type="button">打开显示设置</button>
+  </div>
+</div>
 
 <div class="hud panel" id="stats">
   <div class="row"><span>区域关卡</span><b id="level">1-1 / 8</b></div>
@@ -2729,11 +3303,14 @@
       <button class="settings-close" id="btnSettingsClose" type="button" aria-label="关闭设置">×</button>
       <span class="settings-kicker">RITES &amp; RELICS</span>
       <h2 id="settingsTitle">设置</h2>
-      <p class="settings-copy">管理配乐，并查看、安装从 Boss 核心中吞噬而来的技能。</p>
+      <p class="settings-copy">管理配乐、手机显示方向和从 Boss 核心中吞噬而来的技能。</p>
       <div class="settings-tabs" role="tablist" aria-label="设置分类">
         <button class="settings-tab is-active" id="settingsTabAudio" type="button"
           role="tab" aria-selected="true" aria-controls="settingsPanelAudio"
           data-settings-tab="audio">音频</button>
+        <button class="settings-tab" id="settingsTabDisplay" type="button"
+          role="tab" aria-selected="false" aria-controls="settingsPanelDisplay"
+          data-settings-tab="display">显示</button>
         <button class="settings-tab" id="settingsTabSkills" type="button"
           role="tab" aria-selected="false" aria-controls="settingsPanelSkills"
           data-settings-tab="skills">技能</button>
@@ -2749,6 +3326,27 @@
         <div class="volume-scale" aria-hidden="true"><span>静音</span><span>中等</span><span>响亮</span></div>
         <p class="volume-hint" id="volumeHint">建议先使用中等音量试听。</p>
       </section>
+      <section class="settings-panel" id="settingsPanelDisplay" role="tabpanel"
+        aria-labelledby="settingsTabDisplay" data-settings-panel="display" hidden>
+        <div class="landscape-setting">
+          <div class="landscape-setting-copy">
+            <span>MOBILE ORIENTATION</span>
+            <strong>手机横屏模式</strong>
+            <p>切换后会尝试进入全屏并锁定横屏，让战场和触屏按钮获得更完整的横向空间。</p>
+          </div>
+          <button class="landscape-mode-button" id="btnLandscapeMode" type="button" aria-pressed="false">
+            <span class="landscape-mode-icon" aria-hidden="true">↔</span>
+            <span>
+              <b id="landscapeModeLabel">切换横屏</b>
+              <small id="landscapeModeHint">点击启用</small>
+            </span>
+          </button>
+        </div>
+        <p class="landscape-mode-status" id="landscapeModeStatus" aria-live="polite">
+          当前为竖屏。点击“切换横屏”尝试全屏并锁定方向。
+        </p>
+        <p class="landscape-mode-tip">部分浏览器不支持自动方向锁定，此时请手动旋转手机。</p>
+      </section>
       <section class="settings-panel" id="settingsPanelSkills" role="tabpanel"
         aria-labelledby="settingsTabSkills" data-settings-panel="skills" hidden>
         <div class="skill-settings-intro">
@@ -2761,10 +3359,11 @@
 </section>
 
 <script src="vendor/three.min.js?v=20261117"></script>
-<script src="skills.js?v=20261128-abyssbulletpass2"></script>
+<script src="skills.js?v=20261129-displaytab1"></script>
 <script src="game.js?v=20261129-damagerespawn1"></script>
 <script src="campaign.js?v=20261125-unlockall1"></script>
 <script src="audio.js?v=20261121-settings2"></script>
+<script src="orientation.js?v=20261129-landscapebutton1"></script>
 <script src="start.js?v=20261127-purpleport1"></script>
 </body>
 </html>
