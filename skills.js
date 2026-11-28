@@ -249,7 +249,7 @@
       const target = name === 'skills'
         ? skillList?.querySelector('.skill-install:not(:disabled)')
         : (name === 'display'
-          ? document.getElementById('btnLandscapeMode')
+          ? document.querySelector('[data-orientation-mode].is-active')
           : document.getElementById('musicVolumeSlider'));
       target?.focus({ preventScroll: true });
     }
@@ -260,7 +260,10 @@
       return skillList?.querySelector('.skill-install:not(:disabled)') ||
         tabs.find((tab) => tab.dataset.settingsTab === 'skills');
     }
-    if (activeTab === 'display') return document.getElementById('btnLandscapeMode');
+    if (activeTab === 'display') {
+      return document.querySelector('[data-orientation-mode].is-active') ||
+        document.querySelector('[data-mobile-controls].is-active');
+    }
     return document.getElementById('musicVolumeSlider');
   }
 

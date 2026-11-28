@@ -146,67 +146,71 @@
   #orientationGate {
     display: none;
     position: fixed;
-    inset: 0;
-    z-index: 1000;
-    place-items: center;
-    padding:
-      max(24px, env(safe-area-inset-top))
-      max(24px, env(safe-area-inset-right))
-      max(24px, env(safe-area-inset-bottom))
-      max(24px, env(safe-area-inset-left));
-    background:
-      radial-gradient(circle at 50% 42%, rgba(52, 136, 102, .18), transparent 34%),
-      repeating-linear-gradient(0deg, rgba(229,189,104,.018) 0 1px, transparent 1px 54px),
-      #030805;
+    left: 50%;
+    top: max(72px, calc(env(safe-area-inset-top) + 16px));
+    bottom: auto;
+    z-index: 95;
+    width: min(330px, calc(100vw - 24px));
+    transform: translateX(-50%);
     color: var(--paper);
+    pointer-events: none;
+  }
+  #orientationGate.show {
+    display: block;
+    animation: recommendationIn .24s ease both;
+  }
+  @keyframes recommendationIn {
+    from { opacity: 0; transform: translate(-50%, 8px); }
+    to { opacity: 1; transform: translate(-50%, 0); }
   }
   #orientationGate .orientation-card {
-    width: min(330px, 100%);
-    padding: 26px 22px;
+    width: 100%;
+    padding: 15px 16px 14px;
     border: 1px solid rgba(168,124,75,.48);
     background:
       linear-gradient(135deg, rgba(229,189,104,.07), transparent 42%),
-      rgba(5,14,9,.9);
+      rgba(5,14,9,.94);
     box-shadow:
-      0 24px 70px rgba(0,0,0,.58),
+      0 18px 46px rgba(0,0,0,.52),
       inset 0 0 38px rgba(98,226,179,.035);
     text-align: center;
+    pointer-events: auto;
   }
   .orientation-glyph {
     position: relative;
-    width: 78px;
-    height: 48px;
-    margin: 0 auto 20px;
+    width: 58px;
+    height: 36px;
+    margin: 0 auto 11px;
     border: 1px solid rgba(229,189,104,.64);
-    border-radius: 6px;
+    border-radius: 5px;
     background: rgba(98,226,179,.035);
-    transform: rotate(-7deg);
+    transform: rotate(-5deg);
   }
   .orientation-glyph::before {
     content: "";
     position: absolute;
     left: 50%;
     top: 50%;
-    width: 23px;
-    height: 39px;
+    width: 18px;
+    height: 30px;
     border: 1px solid rgba(229,189,104,.26);
-    border-radius: 3px;
+    border-radius: 2px;
     transform: translate(-50%, -50%);
   }
   .orientation-glyph::after {
     content: "↻";
     position: absolute;
-    right: -18px;
-    top: -20px;
+    right: -14px;
+    top: -16px;
     color: var(--jade);
-    font: 30px/1 Georgia, serif;
+    font: 24px/1 Georgia, serif;
     text-shadow: 0 0 16px rgba(98,226,179,.38);
   }
-  .orientation-card span {
+  .orientation-card > span {
     display: block;
-    margin-bottom: 8px;
+    margin-bottom: 5px;
     color: rgba(98,226,179,.7);
-    font: 8px/1 Georgia, serif;
+    font: 7px/1 Georgia, serif;
     letter-spacing: .28em;
     text-indent: .28em;
   }
@@ -214,42 +218,54 @@
     display: block;
     color: #ead39b;
     font-family: var(--display);
-    font-size: 25px;
+    font-size: 20px;
     letter-spacing: .08em;
   }
   .orientation-card small {
     display: block;
-    margin-top: 10px;
+    margin-top: 6px;
     color: #93988b;
-    font-size: 12px;
-    line-height: 1.7;
+    font-size: 10px;
+    line-height: 1.55;
   }
-  .orientation-settings-link {
-    min-height: 36px;
-    margin-top: 16px;
-    padding: 0 16px;
+  .orientation-actions {
+    display: flex;
+    justify-content: center;
+    gap: 6px;
+    margin-top: 11px;
+  }
+  .orientation-actions button {
+    min-height: 32px;
+    padding: 0 11px;
     border: 1px solid rgba(168,124,75,.42);
     background: rgba(5,14,9,.72);
     color: #d8cfb5;
     font-family: var(--ui);
-    font-size: 11px;
-    letter-spacing: .08em;
+    font-size: 10px;
+    letter-spacing: .05em;
     cursor: pointer;
   }
-  .orientation-settings-link:hover,
-  .orientation-settings-link:focus-visible {
+  .orientation-actions button:hover,
+  .orientation-actions button:focus-visible {
     outline: 0;
     border-color: var(--jade);
     color: #effff7;
     background: rgba(18,74,56,.72);
   }
+  .orientation-actions .is-primary {
+    border-color: rgba(98,226,179,.56);
+    color: #dfffee;
+  }
+  .orientation-more-settings {
+    margin-top: 7px;
+    border: 0 !important;
+    background: transparent !important;
+    color: #858f84 !important;
+    font-size: 8px !important;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
   body.settings-open #orientationGate { display: none !important; }
-  @media (orientation: portrait) and (pointer: coarse) {
-    #orientationGate { display: grid; }
-  }
-  @media (orientation: portrait) {
-    html.touch-portrait #orientationGate { display: grid; }
-  }
 
   .hud { position: fixed; z-index: 10; pointer-events: none; user-select: none; }
   .panel {
@@ -1122,6 +1138,7 @@
       linear-gradient(120deg, rgba(98,226,179,.055), transparent 45%),
       rgba(3,10,6,.44);
   }
+  .landscape-setting + .landscape-setting { margin-top: 10px; }
   .landscape-setting-copy span {
     display: block;
     color: rgba(98,226,179,.66);
@@ -1143,53 +1160,40 @@
     font-size: 11px;
     line-height: 1.6;
   }
-  .landscape-mode-button {
-    min-width: 176px;
-    min-height: 62px;
-    padding: 9px 14px;
-    border: 1px solid rgba(168,124,75,.52);
-    background:
-      linear-gradient(120deg, rgba(229,189,104,.07), transparent 55%),
-      rgba(5,14,9,.78);
-    color: #e7ddc1;
+  .setting-option-group {
     display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 11px;
+    gap: 5px;
+  }
+  .setting-option {
+    min-width: 76px;
+    min-height: 50px;
+    padding: 6px 10px;
+    border: 1px solid rgba(168,124,75,.34);
+    background: rgba(5,14,9,.72);
+    color: #9a9f94;
     font-family: var(--ui);
     cursor: pointer;
-    transition: border-color .15s ease, background .15s ease, transform .15s ease;
+    transition: border-color .15s ease, background .15s ease, color .15s ease;
   }
-  .landscape-mode-button:hover:not(:disabled),
-  .landscape-mode-button:focus-visible {
+  .setting-option:hover,
+  .setting-option:focus-visible {
     outline: 0;
-    border-color: var(--jade);
-    background: rgba(18,74,56,.72);
-    transform: translateY(-1px);
+    border-color: rgba(98,226,179,.62);
+    color: #eafff5;
   }
-  .landscape-mode-button.is-active {
-    border-color: rgba(98,226,179,.7);
+  .setting-option.is-active {
+    border-color: rgba(98,226,179,.76);
     background: rgba(17,67,51,.7);
     color: #dfffee;
+    box-shadow: inset 0 0 18px rgba(98,226,179,.06);
   }
-  .landscape-mode-button:disabled {
-    opacity: .45;
-    cursor: not-allowed;
-  }
-  .landscape-mode-icon {
-    color: var(--jade);
-    font: 27px/1 Georgia, serif;
-  }
-  .landscape-mode-button b,
-  .landscape-mode-button small { display: block; text-align: left; }
-  .landscape-mode-button b { font-size: 13px; letter-spacing: .08em; }
-  .landscape-mode-button small {
-    margin-top: 3px;
-    color: #7f887e;
-    font-size: 8px;
-    letter-spacing: .05em;
-  }
-  .landscape-mode-status {
+  .setting-option b,
+  .setting-option small { display: block; }
+  .setting-option b { font-size: 12px; letter-spacing: .08em; }
+  .setting-option small { margin-top: 3px; color: #728076; font-size: 7px; }
+  .setting-option.is-active small { color: #8dc5af; }
+  .landscape-mode-status,
+  .mobile-control-status {
     min-height: 18px;
     margin: 12px 0 0;
     color: #aab9ad;
@@ -1197,7 +1201,8 @@
     line-height: 1.5;
   }
   .landscape-mode-status.is-active { color: #8ee9c7; }
-  .landscape-mode-tip {
+  .landscape-mode-tip,
+  .mobile-control-tip {
     margin: 5px 0 0;
     color: #6f776d;
     font-size: 9px;
@@ -2311,6 +2316,100 @@
     grid-template-rows: repeat(3, 44px);
     gap: 2px;
   }
+  .touch-pad[hidden],
+  .touch-joystick[hidden] { display: none !important; }
+  .touch-joystick {
+    width: 174px;
+    height: 174px;
+    display: grid;
+    place-items: center;
+    pointer-events: auto;
+    touch-action: none;
+  }
+  .touch-joystick-base {
+    --joystick-x: 0px;
+    --joystick-y: 0px;
+    position: relative;
+    width: 158px;
+    height: 158px;
+    border: 1px solid rgba(229,189,104,.38);
+    border-radius: 50%;
+    background:
+      radial-gradient(circle at 40% 34%, rgba(255,248,204,.2), transparent 16%),
+      radial-gradient(circle, rgba(109,103,78,.34), rgba(12,15,12,.44) 58%, rgba(3,7,5,.68) 72%);
+    box-shadow:
+      0 12px 28px rgba(0,0,0,.32),
+      inset 0 0 30px rgba(255,245,198,.05);
+    backdrop-filter: blur(7px);
+    touch-action: none;
+  }
+  .touch-joystick-base::before,
+  .touch-joystick-base::after {
+    content: "";
+    position: absolute;
+    inset: 17%;
+    border: 1px solid rgba(229,189,104,.12);
+    border-radius: 50%;
+  }
+  .touch-joystick-base::after { inset: 32%; }
+  .touch-joystick-base.is-active {
+    border-color: rgba(98,226,179,.58);
+    box-shadow:
+      0 12px 28px rgba(0,0,0,.34),
+      0 0 0 5px rgba(98,226,179,.035),
+      inset 0 0 32px rgba(98,226,179,.08);
+  }
+  .joystick-arrow {
+    position: absolute;
+    width: 0;
+    height: 0;
+    border-style: solid;
+    opacity: .62;
+  }
+  .joystick-arrow.up {
+    top: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    border-width: 0 7px 10px;
+    border-color: transparent transparent #d6c994;
+  }
+  .joystick-arrow.down {
+    bottom: 10px;
+    left: 50%;
+    transform: translateX(-50%);
+    border-width: 10px 7px 0;
+    border-color: #d6c994 transparent transparent;
+  }
+  .joystick-arrow.left {
+    left: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    border-width: 7px 10px 7px 0;
+    border-color: transparent #d6c994 transparent transparent;
+  }
+  .joystick-arrow.right {
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+    border-width: 7px 0 7px 10px;
+    border-color: transparent transparent transparent #d6c994;
+  }
+  .joystick-knob {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 66px;
+    height: 66px;
+    border: 1px solid rgba(250,241,195,.72);
+    border-radius: 50%;
+    transform: translate(calc(-50% + var(--joystick-x)), calc(-50% + var(--joystick-y)));
+    background:
+      radial-gradient(circle at 38% 31%, #fffef5 0 16%, #e9dfad 30%, #8f865f 62%, #3f3b2a 100%);
+    box-shadow:
+      0 0 0 5px rgba(237,224,163,.06),
+      0 0 24px rgba(244,227,155,.2);
+    pointer-events: none;
+  }
   .touch-key,
   .touch-action,
   .touch-fire,
@@ -2723,7 +2822,8 @@
       padding: 16px;
     }
     .landscape-setting-copy strong { white-space: nowrap; }
-    .landscape-mode-button { width: 100%; min-width: 0; }
+    .setting-option-group { width: 100%; }
+    .setting-option { flex: 1 1 0; min-width: 0; }
     #skillSettingsList { grid-template-columns: 1fr; }
     .skill-settings-intro { margin-bottom: 12px; }
     .skill-card {
@@ -2883,23 +2983,26 @@
       padding: 0 max(9px, env(safe-area-inset-left));
     }
     .touch-pad {
-      width: 128px;
-      height: 102px;
-      grid-template-columns: repeat(3, 42px);
-      grid-template-rows: repeat(3, 32px);
+      width: 152px;
+      height: 124px;
+      grid-template-columns: repeat(3, 50px);
+      grid-template-rows: repeat(3, 40px);
       gap: 1px;
     }
-    .touch-key { width: 42px; height: 32px; font-size: 12px; }
-    .touch-center { margin: 10px; }
-    .touch-actions { max-width: 142px; gap: 5px; }
-    .touch-action { width: 48px; height: 48px; font-size: 10px; }
-    .touch-shield { width: 46px; height: 46px; font-size: 10px; }
-    .touch-speed { width: 42px; height: 42px; font-size: 9px; }
-    .touch-fire { width: 64px; height: 64px; font-size: 11px; }
+    .touch-key { width: 50px; height: 40px; font-size: 14px; }
+    .touch-center { margin: 12px; }
+    .touch-joystick { width: 158px; height: 158px; }
+    .touch-joystick-base { width: 148px; height: 148px; }
+    .joystick-knob { width: 62px; height: 62px; }
+    .touch-actions { max-width: 180px; gap: 6px; }
+    .touch-action { width: 58px; height: 58px; font-size: 12px; }
+    .touch-shield { width: 56px; height: 56px; font-size: 12px; }
+    .touch-speed { width: 50px; height: 50px; font-size: 10px; }
+    .touch-fire { width: 78px; height: 78px; font-size: 13px; }
     .touch-action small,
     .touch-fire small,
     .touch-shield small,
-    .touch-speed small { margin-bottom: 2px; font-size: 6px; }
+    .touch-speed small { margin-bottom: 3px; font-size: 7px; }
 
     #overlay .card {
       width: min(520px, calc(100vw - 24px));
@@ -3082,11 +3185,13 @@
     }
     .landscape-setting-copy strong { margin-top: 4px; font-size: 16px; }
     .landscape-setting-copy p { margin-top: 4px; font-size: 7.5px; line-height: 1.4; }
-    .landscape-mode-button { min-width: 142px; min-height: 48px; padding: 6px 9px; }
-    .landscape-mode-icon { font-size: 21px; }
-    .landscape-mode-button b { font-size: 10px; }
-    .landscape-mode-status { margin-top: 7px; font-size: 8px; }
-    .landscape-mode-tip { font-size: 7px; }
+    .setting-option { min-width: 62px; min-height: 44px; padding: 5px 7px; }
+    .setting-option b { font-size: 9px; }
+    .setting-option small { font-size: 6px; }
+    .landscape-mode-status,
+    .mobile-control-status { margin-top: 7px; font-size: 8px; }
+    .landscape-mode-tip,
+    .mobile-control-tip { font-size: 7px; }
     #skillSettingsList { grid-template-columns: 1fr 1fr; gap: 7px; }
     .skill-card {
       grid-template-columns: 44px 1fr;
@@ -3122,13 +3227,19 @@
 </head>
 <body>
 <div id="stage"></div>
-<div id="orientationGate" role="status" aria-live="polite">
+<div id="orientationGate" role="region" aria-label="横屏推荐" aria-hidden="true">
   <div class="orientation-card">
     <div class="orientation-glyph" aria-hidden="true"></div>
-    <span>LANDSCAPE ARENA</span>
-    <strong>请横屏游玩</strong>
-    <small>旋转手机后继续<br>横屏可获得更完整的战场视野</small>
-    <button class="orientation-settings-link" id="btnOrientationSettings" type="button">打开显示设置</button>
+    <span>LANDSCAPE RECOMMENDED</span>
+    <strong>推荐横屏</strong>
+    <small>横屏视野更完整，也可以直接继续竖屏游玩。</small>
+    <div class="orientation-actions">
+      <button id="btnRecommendationPortrait" type="button">继续竖屏</button>
+      <button class="is-primary" id="btnRecommendationLandscape" type="button">切换横屏</button>
+    </div>
+    <div class="orientation-actions">
+      <button class="orientation-more-settings" id="btnOrientationSettings" type="button">更多设置</button>
+    </div>
   </div>
 </div>
 
@@ -3186,6 +3297,15 @@
     <span class="touch-center"></span>
     <button class="touch-key touch-right" data-key="d" aria-label="向右">▶</button>
     <button class="touch-key touch-down" data-key="s" aria-label="向下">▼</button>
+  </div>
+  <div class="touch-joystick" id="touchJoystick" hidden aria-label="轮盘移动">
+    <div class="touch-joystick-base" id="touchJoystickBase">
+      <span class="joystick-arrow up" aria-hidden="true"></span>
+      <span class="joystick-arrow right" aria-hidden="true"></span>
+      <span class="joystick-arrow down" aria-hidden="true"></span>
+      <span class="joystick-arrow left" aria-hidden="true"></span>
+      <span class="joystick-knob" id="touchJoystickKnob" aria-hidden="true"></span>
+    </div>
   </div>
   <div class="touch-actions">
     <button class="touch-action" id="touchSkillE" data-key="e"><small>核心 E</small>射击</button>
@@ -3331,21 +3451,39 @@
         <div class="landscape-setting">
           <div class="landscape-setting-copy">
             <span>MOBILE ORIENTATION</span>
-            <strong>手机横屏模式</strong>
-            <p>切换后会尝试进入全屏并锁定横屏，让战场和触屏按钮获得更完整的横向空间。</p>
+            <strong>屏幕方向</strong>
+            <p>自动模式支持横竖屏自由切换；选择固定方向时，浏览器支持才会自动旋转。</p>
           </div>
-          <button class="landscape-mode-button" id="btnLandscapeMode" type="button" aria-pressed="false">
-            <span class="landscape-mode-icon" aria-hidden="true">↔</span>
-            <span>
-              <b id="landscapeModeLabel">切换横屏</b>
-              <small id="landscapeModeHint">点击启用</small>
-            </span>
-          </button>
+          <div class="setting-option-group" role="group" aria-label="屏幕方向">
+            <button class="setting-option is-active" type="button" data-orientation-mode="auto"
+              aria-pressed="true"><b>自动</b><small>横竖均可</small></button>
+            <button class="setting-option" type="button" data-orientation-mode="portrait"
+              aria-pressed="false"><b>竖屏</b><small>纵向布局</small></button>
+            <button class="setting-option" type="button" data-orientation-mode="landscape"
+              aria-pressed="false"><b>横屏</b><small>横向布局</small></button>
+          </div>
         </div>
         <p class="landscape-mode-status" id="landscapeModeStatus" aria-live="polite">
-          当前为竖屏。点击“切换横屏”尝试全屏并锁定方向。
+          自动模式已启用，可自由使用竖屏或横屏。
         </p>
-        <p class="landscape-mode-tip">部分浏览器不支持自动方向锁定，此时请手动旋转手机。</p>
+        <p class="landscape-mode-tip">部分浏览器不支持自动旋转，此时仍可手动旋转手机，游戏两种方向都能正常游玩。</p>
+        <div class="landscape-setting">
+          <div class="landscape-setting-copy">
+            <span>MOVEMENT CONTROL</span>
+            <strong>移动方式</strong>
+            <p>方向键适合精确点按；轮盘支持拖动，可连续进行八方向移动。</p>
+          </div>
+          <div class="setting-option-group" role="group" aria-label="移动方式">
+            <button class="setting-option is-active" type="button" data-mobile-controls="dpad"
+              aria-pressed="true"><b>方向键</b><small>十字按钮</small></button>
+            <button class="setting-option" type="button" data-mobile-controls="joystick"
+              aria-pressed="false"><b>轮盘</b><small>拖动移动</small></button>
+          </div>
+        </div>
+        <p class="mobile-control-status" id="touchControlStatus" aria-live="polite">
+          当前使用方向键移动，设置会自动保存。
+        </p>
+        <p class="mobile-control-tip">移动方式只影响手机和平板上的触屏控制器。</p>
       </section>
       <section class="settings-panel" id="settingsPanelSkills" role="tabpanel"
         aria-labelledby="settingsTabSkills" data-settings-panel="skills" hidden>
@@ -3359,11 +3497,11 @@
 </section>
 
 <script src="vendor/three.min.js?v=20261117"></script>
-<script src="skills.js?v=20261129-displaytab1"></script>
+<script src="skills.js?v=20261129-mobilecontrols1"></script>
 <script src="game.js?v=20261129-damagerespawn1"></script>
 <script src="campaign.js?v=20261125-unlockall1"></script>
 <script src="audio.js?v=20261121-settings2"></script>
-<script src="orientation.js?v=20261129-landscapebutton1"></script>
-<script src="start.js?v=20261127-purpleport1"></script>
+<script src="orientation.js?v=20261129-orientationoptional1"></script>
+<script src="start.js?v=20261129-joystick1"></script>
 </body>
 </html>

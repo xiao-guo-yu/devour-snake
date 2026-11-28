@@ -1,120 +1,220 @@
-/* Best-effort landscape mode for touch devices; portrait keeps a rotation gate. */
+/* Optional screen-orientation preferences and a dismissible landscape recommendation. */
 (() => {
   'use strict';
 
+  const STORAGE_KEY = 'devour-orientation-preference-v1';
+  const VALID_MODES = new Set(['auto', 'portrait', 'landscape']);
   const touchQuery = window.matchMedia('(pointer: coarse)');
   const portraitQuery = window.matchMedia('(orientation: portrait)');
-  const landscapeButton = document.getElementById('btnLandscapeMode');
-  const landscapeLabel = document.getElementById('landscapeModeLabel');
-  const landscapeHint = document.getElementById('landscapeModeHint');
-  const landscapeStatus = document.getElementById('landscapeModeStatus');
+  const recommendation = document.getElementById('orientationGate');
+  const recommendationPortrait = document.getElementById('btnRecommendationPortrait');
+  const recommendationLandscape = document.getElementById('btnRecommendationLandscape');
   const orientationSettingsButton = document.getElementById('btnOrientationSettings');
-  let automaticRequestStarted = false;
+  const orientationButtons = [...document.querySelectorAll('[data-orientation-mode]')];
+  const orientationStatus = document.getElementById('landscapeModeStatus');
+  const startScreen = document.getElementById('startScreen');
+  let preference = loadPreference();
+  let recommendationDismissed = false;
+  let recommendationTimer = 0;
 
   function isTouchDevice() {
     return touchQuery.matches || navigator.maxTouchPoints > 0;
   }
 
-  function updateLandscapeUi(attempted = false, lockRequested = false) {
-    if (!landscapeButton || !landscapeStatus) return;
-    const touch = isTouchDevice();
-    const landscape = !portraitQuery.matches;
-    landscapeButton.disabled = !touch;
-    landscapeButton.classList.toggle('is-active', touch && landscape);
-    landscapeButton.setAttribute('aria-pressed', touch && landscape ? 'true' : 'false');
-
-    if (!touch) {
-      if (landscapeLabel) landscapeLabel.textContent = '仅手机端可用';
-      if (landscapeHint) landscapeHint.textContent = '需要触屏设备';
-      landscapeStatus.textContent = '此按钮仅在手机或平板上可用。';
-      landscapeStatus.classList.remove('is-active');
-      return;
+  function loadPreference() {
+    try {
+      const saved = window.localStorage.getItem(STORAGE_KEY);
+      return VALID_MODES.has(saved) ? saved : 'auto';
+    } catch (err) {
+      return 'auto';
     }
-
-    if (landscape) {
-      if (landscapeLabel) landscapeLabel.textContent = '横屏已启用';
-      if (landscapeHint) landscapeHint.textContent = '点击可再次请求';
-      landscapeStatus.textContent = document.fullscreenElement
-        ? '已进入全屏横屏模式，战场视野已展开。'
-        : '横屏布局已启用。再次点击可尝试进入全屏并锁定方向。';
-      landscapeStatus.classList.add('is-active');
-      return;
-    }
-
-    if (landscapeLabel) landscapeLabel.textContent = '切换横屏';
-    if (landscapeHint) landscapeHint.textContent = '点击启用';
-    landscapeStatus.textContent = attempted
-      ? (lockRequested
-        ? '已请求横屏锁定，请旋转手机完成切换。'
-        : '浏览器未允许自动锁定，请手动旋转手机。')
-      : '当前为竖屏。点击“切换横屏”尝试全屏并锁定方向。';
-    landscapeStatus.classList.remove('is-active');
   }
 
-  async function requestLandscape() {
-    if (!isTouchDevice()) {
-      updateLandscapeUi();
+  function savePreference() {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, preference);
+    } catch (err) {
+      /* Private browsing may disable storage; the in-memory choice still works. */
+    }
+  }
+
+  function actualOrientation() {
+    return portraitQuery.matches ? 'portrait' : 'landscape';
+  }
+
+  function setRecommendationVisible(visible) {
+    if (!recommendation) return;
+    const onMainMenu = startScreen &&
+      !startScreen.classList.contains('gone') &&
+      getComputedStyle(startScreen).display !== 'none';
+    const show = visible &&
+      isTouchDevice() &&
+      portraitQuery.matches &&
+      preference !== 'portrait' &&
+      !recommendationDismissed &&
+      onMainMenu &&
+      !document.body.classList.contains('settings-open');
+    recommendation.classList.toggle('show', show);
+    recommendation.setAttribute('aria-hidden', show ? 'false' : 'true');
+  }
+
+  function hideRecommendation() {
+    recommendationDismissed = true;
+    if (recommendationTimer) window.clearTimeout(recommendationTimer);
+    setRecommendationVisible(false);
+  }
+
+  function offerLandscapeHint(delay = 500) {
+    if (recommendationTimer) window.clearTimeout(recommendationTimer);
+    recommendationTimer = window.setTimeout(() => {
+      setRecommendationVisible(true);
+      recommendationTimer = window.setTimeout(hideRecommendation, 8000);
+    }, delay);
+  }
+
+  function setStatus(text, active = false) {
+    if (!orientationStatus) return;
+    orientationStatus.textContent = text;
+    orientationStatus.classList.toggle('is-active', active);
+  }
+
+  function refreshUi(statusText = '') {
+    orientationButtons.forEach((button) => {
+      const selected = button.dataset.orientationMode === preference;
+      button.classList.toggle('is-active', selected);
+      button.setAttribute('aria-pressed', selected ? 'true' : 'false');
+    });
+
+    if (statusText) {
+      setStatus(statusText, preference !== 'auto' && actualOrientation() === preference);
+      return;
+    }
+
+    if (preference === 'auto') {
+      setStatus('自动模式已启用，可自由使用竖屏或横屏。', true);
+    } else if (actualOrientation() === preference) {
+      setStatus(
+        preference === 'portrait'
+          ? '当前为竖屏，竖屏操作和触屏按钮均可正常使用。'
+          : '当前为横屏，战场和触屏按钮已使用横向布局。',
+        true
+      );
+    } else {
+      setStatus(
+        `已选择${preference === 'portrait' ? '竖屏' : '横屏'}；` +
+        '浏览器支持时会自动旋转，否则请手动旋转手机，两种方向都可游玩。'
+      );
+    }
+  }
+
+  async function requestFullscreen() {
+    if (document.fullscreenElement || !document.documentElement.requestFullscreen) return false;
+    try {
+      await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+      return true;
+    } catch (err) {
       return false;
     }
+  }
 
-    let fullscreenRequested = false;
-    try {
-      if (!document.fullscreenElement && document.documentElement.requestFullscreen) {
-        await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
-        fullscreenRequested = true;
+  async function applyOrientationMode(mode, announce = true) {
+    if (!VALID_MODES.has(mode)) return false;
+    preference = mode;
+    savePreference();
+    refreshUi();
+
+    if (mode === 'auto') {
+      try {
+        screen.orientation?.unlock?.();
+      } catch (err) {
+        /* Unlock support varies by browser. */
       }
-    } catch (err) {
-      /* Fullscreen is optional; the CSS rotation gate still directs the player. */
+      if (announce) setStatus('自动模式已启用，可自由使用竖屏或横屏。', true);
+      if (portraitQuery.matches) offerLandscapeHint(250);
+      else hideRecommendation();
+      return true;
     }
 
-    let lockRequested = false;
+    if (!isTouchDevice()) {
+      if (announce) setStatus(`已保存${mode === 'portrait' ? '竖屏' : '横屏'}偏好，仅在手机或平板端生效。`);
+      return true;
+    }
+
+    await requestFullscreen();
+    let locked = false;
     try {
       if (screen.orientation && typeof screen.orientation.lock === 'function') {
-        await screen.orientation.lock('landscape');
-        lockRequested = true;
+        await screen.orientation.lock(mode);
+        locked = true;
       }
     } catch (err) {
-      /* iOS and some embedded browsers only support physical rotation. */
+      /* Many mobile browsers only allow physical rotation. */
     }
 
-    updateLandscapeUi(true, lockRequested);
-    window.setTimeout(() => updateLandscapeUi(true, lockRequested), 250);
-    return fullscreenRequested || lockRequested;
+    if (announce) {
+      if (locked || actualOrientation() === mode) {
+        setStatus(
+          mode === 'portrait'
+            ? '竖屏模式已启用，可继续正常游玩。'
+            : '横屏模式已启用，战场会使用横向布局。',
+          true
+        );
+      } else {
+        setStatus(
+          `已保存${mode === 'portrait' ? '竖屏' : '横屏'}偏好，但浏览器未允许自动旋转；` +
+          '请手动旋转手机，两种方向都可正常游玩。'
+        );
+      }
+    }
+
+    hideRecommendation();
+    refreshUi(orientationStatus?.textContent || '');
+    return locked || actualOrientation() === mode;
   }
 
-  function syncViewportClass() {
-    document.documentElement.classList.toggle(
-      'touch-portrait',
-      isTouchDevice() && portraitQuery.matches
-    );
-  }
-
-  window.DevourOrientation = {
-    requestLandscape,
-    isPortrait: () => portraitQuery.matches,
-    refreshUi: () => updateLandscapeUi(),
-  };
-
-  window.addEventListener('pointerdown', () => {
-    if (automaticRequestStarted || !isTouchDevice() || !portraitQuery.matches) return;
-    automaticRequestStarted = true;
-    requestLandscape();
-  }, {
-    capture: true,
-    passive: true,
-  });
-  landscapeButton?.addEventListener('click', () => requestLandscape());
-  orientationSettingsButton?.addEventListener('click', () => {
+  function openDisplaySettings() {
+    hideRecommendation();
     window.DevourSkills?.showTab?.('display');
     document.getElementById('btnSettings')?.click();
+  }
+
+  orientationButtons.forEach((button) => {
+    button.addEventListener('click', () => applyOrientationMode(button.dataset.orientationMode));
   });
-  portraitQuery.addEventListener?.('change', syncViewportClass);
-  screen.orientation?.addEventListener?.('change', () => updateLandscapeUi());
-  document.addEventListener('fullscreenchange', () => updateLandscapeUi());
+  recommendationPortrait?.addEventListener('click', () => {
+    applyOrientationMode('portrait');
+    hideRecommendation();
+  });
+  recommendationLandscape?.addEventListener('click', () => {
+    applyOrientationMode('landscape');
+    hideRecommendation();
+  });
+  orientationSettingsButton?.addEventListener('click', openDisplaySettings);
+  document.addEventListener('pointerdown', (event) => {
+    if (recommendation?.contains(event.target)) return;
+    hideRecommendation();
+  }, { capture: true, passive: true });
+  document.addEventListener('devour:settings-open', hideRecommendation);
+  portraitQuery.addEventListener?.('change', () => {
+    refreshUi();
+    if (actualOrientation() === 'portrait' && preference !== 'portrait') offerLandscapeHint(700);
+    else hideRecommendation();
+  });
+  screen.orientation?.addEventListener?.('change', () => refreshUi());
   window.addEventListener('resize', () => {
-    syncViewportClass();
-    updateLandscapeUi();
+    refreshUi();
+    if (actualOrientation() === 'landscape') hideRecommendation();
   }, { passive: true });
-  syncViewportClass();
-  updateLandscapeUi();
+
+  window.DevourOrientation = {
+    apply: applyOrientationMode,
+    getPreference: () => preference,
+    isPortrait: () => portraitQuery.matches,
+    refreshUi,
+  };
+
+  refreshUi();
+  if (isTouchDevice() && portraitQuery.matches && preference !== 'portrait') {
+    offerLandscapeHint(700);
+  }
 })();

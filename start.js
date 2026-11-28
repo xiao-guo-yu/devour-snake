@@ -334,6 +334,131 @@
     window.dispatchEvent(new KeyboardEvent(type, { key, bubbles: true, cancelable: true }));
   };
 
+  const CONTROL_STORAGE_KEY = 'devour-mobile-controls-v1';
+  const controlButtons = [...document.querySelectorAll('[data-mobile-controls]')];
+  const dpad = document.querySelector('.touch-pad');
+  const joystick = document.getElementById('touchJoystick');
+  const joystickBase = document.getElementById('touchJoystickBase');
+  const controlStatus = document.getElementById('touchControlStatus');
+  const joystickKeys = new Set();
+  let joystickPointerId = null;
+  let controlMode = 'dpad';
+
+  function loadControlMode() {
+    try {
+      const saved = window.localStorage.getItem(CONTROL_STORAGE_KEY);
+      return saved === 'joystick' ? 'joystick' : 'dpad';
+    } catch (err) {
+      return 'dpad';
+    }
+  }
+
+  function releaseJoystick() {
+    for (const key of joystickKeys) sendKey('keyup', key);
+    joystickKeys.clear();
+    joystickPointerId = null;
+    joystickBase?.style.setProperty('--joystick-x', '0px');
+    joystickBase?.style.setProperty('--joystick-y', '0px');
+    joystickBase?.classList.remove('is-active');
+  }
+
+  function setJoystickKeys(nextKeys) {
+    for (const key of joystickKeys) {
+      if (!nextKeys.has(key)) sendKey('keyup', key);
+    }
+    for (const key of nextKeys) {
+      if (!joystickKeys.has(key)) sendKey('keydown', key);
+    }
+    joystickKeys.clear();
+    nextKeys.forEach((key) => joystickKeys.add(key));
+  }
+
+  function moveJoystick(event) {
+    if (!joystickBase) return;
+    const rect = joystickBase.getBoundingClientRect();
+    const centerX = rect.left + rect.width / 2;
+    const centerY = rect.top + rect.height / 2;
+    let dx = event.clientX - centerX;
+    let dy = event.clientY - centerY;
+    const magnitude = Math.hypot(dx, dy);
+    const maxOffset = rect.width * 0.23;
+
+    if (magnitude > maxOffset && magnitude > 0) {
+      dx = (dx / magnitude) * maxOffset;
+      dy = (dy / magnitude) * maxOffset;
+    }
+    joystickBase.style.setProperty('--joystick-x', `${dx}px`);
+    joystickBase.style.setProperty('--joystick-y', `${dy}px`);
+
+    if (magnitude < rect.width * 0.1) {
+      setJoystickKeys(new Set());
+      return;
+    }
+
+    const directions = [
+      ['d'],
+      ['d', 's'],
+      ['s'],
+      ['a', 's'],
+      ['a'],
+      ['a', 'w'],
+      ['w'],
+      ['d', 'w'],
+    ];
+    const sector = (Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) + 8) % 8;
+    setJoystickKeys(new Set(directions[sector]));
+  }
+
+  function setControlMode(mode, persist = true) {
+    controlMode = mode === 'joystick' ? 'joystick' : 'dpad';
+    if (dpad) dpad.hidden = controlMode !== 'dpad';
+    if (joystick) joystick.hidden = controlMode !== 'joystick';
+    controlButtons.forEach((button) => {
+      const selected = button.dataset.mobileControls === controlMode;
+      button.classList.toggle('is-active', selected);
+      button.setAttribute('aria-pressed', selected ? 'true' : 'false');
+    });
+    if (controlStatus) {
+      controlStatus.textContent = controlMode === 'joystick'
+        ? '当前使用轮盘移动，拖动圆盘可进行八方向移动。'
+        : '当前使用方向键移动，设置会自动保存。';
+    }
+    releaseJoystick();
+    ['w', 'a', 's', 'd'].forEach((key) => sendKey('keyup', key));
+    if (persist) {
+      try {
+        window.localStorage.setItem(CONTROL_STORAGE_KEY, controlMode);
+      } catch (err) {
+        /* The in-memory choice remains available if storage is blocked. */
+      }
+    }
+  }
+
+  controlButtons.forEach((button) => {
+    button.addEventListener('click', () => setControlMode(button.dataset.mobileControls));
+  });
+
+  joystickBase?.addEventListener('pointerdown', (event) => {
+    event.preventDefault();
+    joystickPointerId = event.pointerId;
+    try {
+      joystickBase.setPointerCapture(event.pointerId);
+    } catch (err) {
+      /* Synthetic test events do not own pointer capture. */
+    }
+    joystickBase.classList.add('is-active');
+    moveJoystick(event);
+  });
+  joystickBase?.addEventListener('pointermove', (event) => {
+    if (event.pointerId !== joystickPointerId) return;
+    event.preventDefault();
+    moveJoystick(event);
+  });
+  joystickBase?.addEventListener('pointerup', releaseJoystick);
+  joystickBase?.addEventListener('pointercancel', releaseJoystick);
+  joystickBase?.addEventListener('lostpointercapture', releaseJoystick);
+  joystickBase?.addEventListener('contextmenu', (event) => event.preventDefault());
+
   const syncTouchSkills = () => {
     const equipped = window.DevourSkills?.getState?.()?.equipped;
     const touchE = document.getElementById('touchSkillE');
@@ -346,6 +471,7 @@
 
   syncTouchSkills();
   document.addEventListener('devour:skills-changed', syncTouchSkills);
+  setControlMode(loadControlMode(), false);
 
   document.querySelectorAll('[data-key]').forEach((button) => {
     const key = button.getAttribute('data-key');
