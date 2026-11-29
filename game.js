@@ -12196,6 +12196,7 @@
     evaluateLevelStars,
     getEnemyStats: (type) => ({ ...enemyStats(type) }),
     getEndlessEnemyHp: (type) => endlessEnemyHp(enemyStats(type).hp),
+    getEndlessEnemyPool: () => [...endlessEnemyTypes()],
     chooseRespawnEnemyType,
     clearObstacles: () => obstacles.clear(),
     spawnIceObstacle,
