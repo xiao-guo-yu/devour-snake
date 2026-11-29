@@ -329,6 +329,7 @@
     font-size: 11px;
     letter-spacing: .08em;
   }
+  #stats .row[hidden] { display: none !important; }
   #stats .row b {
     color: var(--paper);
     font-family: Georgia, "Times New Roman", serif;
@@ -365,6 +366,28 @@
     color: rgba(229,189,104,.9);
     font-size: 11px;
     letter-spacing: .06em;
+  }
+  #endlessBuffRow b {
+    color: #8df0c6 !important;
+    font-size: 13px !important;
+    letter-spacing: .03em;
+  }
+  #endlessHistory {
+    margin: 10px auto 2px;
+    padding: 8px 10px;
+    max-width: 390px;
+    border-top: 1px solid rgba(168,124,75,.2);
+    border-bottom: 1px solid rgba(168,124,75,.12);
+    color: rgba(219,216,195,.75);
+    font-size: 10px;
+    line-height: 1.65;
+  }
+  #endlessHistory b {
+    color: #ead39b;
+    font-weight: 500;
+  }
+  #endlessHistory .is-empty {
+    color: rgba(198,198,180,.52);
   }
 
   #bossbar {
@@ -853,6 +876,75 @@
       linear-gradient(90deg, rgba(229,189,104,.08), transparent 70%);
   }
   .st-start:active { transform: translateX(2px) scale(.996); }
+  .st-endless {
+    position: relative;
+    width: min(410px, 100%);
+    min-height: 58px;
+    margin-top: 9px;
+    padding: 8px 96px 8px 54px;
+    border: 1px solid rgba(98,226,179,.26);
+    border-radius: 0;
+    background:
+      linear-gradient(100deg, rgba(5,19,13,.78), rgba(8,33,23,.5)),
+      linear-gradient(90deg, rgba(98,226,179,.055), transparent 70%);
+    color: #cceadb;
+    font-family: var(--display);
+    text-align: left;
+    cursor: pointer;
+    box-shadow: inset 0 1px 0 rgba(210,255,236,.035);
+    transition: transform .15s ease, border-color .15s ease, background .15s ease;
+  }
+  .st-endless::before {
+    content: "∞";
+    position: absolute;
+    left: 20px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: #67ddb6;
+    font: 22px/1 Georgia, serif;
+    text-shadow: 0 0 13px rgba(98,226,179,.35);
+  }
+  .st-endless span {
+    display: block;
+    font-size: clamp(20px, 1.7vw, 26px);
+    font-weight: 600;
+    letter-spacing: .12em;
+  }
+  .st-endless small {
+    display: block;
+    margin-top: 3px;
+    color: rgba(167,190,174,.72);
+    font: 9px/1.3 var(--ui);
+    letter-spacing: .08em;
+  }
+  .st-endless em {
+    position: absolute;
+    right: 16px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: rgba(229,189,104,.9);
+    font: normal 10px/1.25 Georgia, serif;
+    text-align: right;
+    letter-spacing: .06em;
+  }
+  .st-endless em b {
+    display: block;
+    margin-top: 3px;
+    color: #f3deb0;
+    font-size: 15px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+  }
+  .st-endless:hover,
+  .st-endless:focus-visible {
+    outline: 0;
+    transform: translateX(4px);
+    border-color: rgba(98,226,179,.66);
+    background:
+      linear-gradient(100deg, rgba(9,41,27,.88), rgba(11,51,35,.56)),
+      linear-gradient(90deg, rgba(98,226,179,.09), transparent 72%);
+  }
+  .st-endless:active { transform: translateX(2px) scale(.996); }
   .st-subs {
     width: min(410px, 100%);
     margin-top: 14px;
@@ -2800,6 +2892,13 @@
       padding-left: 48px;
       font-size: 25px;
     }
+    .st-endless {
+      width: 100%;
+      min-height: 56px;
+      padding: 7px 92px 7px 48px;
+    }
+    .st-endless span { font-size: 22px; }
+    .st-endless small { font-size: 8px; }
     .st-subs { width: 100%; margin-top: 3px; }
     .st-sub-btn {
       min-width: 0;
@@ -3085,6 +3184,16 @@
       padding: 0 16px 0 38px;
       font-size: 20px;
     }
+    .st-endless {
+      min-height: 38px;
+      margin-top: 5px;
+      padding: 4px 74px 4px 34px;
+    }
+    .st-endless::before { left: 12px; font-size: 17px; }
+    .st-endless span { font-size: 16px; }
+    .st-endless small { font-size: 7px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .st-endless em { right: 9px; font-size: 7px; }
+    .st-endless em b { font-size: 12px; }
     .st-start::before { left: 15px; font-size: 7px; }
     .st-start::after { right: 10px; width: 30px; }
     .st-subs {
@@ -3264,11 +3373,13 @@
 </div>
 
 <div class="hud panel" id="stats">
-  <div class="row"><span>区域关卡</span><b id="level">1-1 / 8</b></div>
+  <div class="row"><span id="levelLabel">区域关卡</span><b id="level">1-1 / 8</b></div>
   <div class="row"><span>体长 / HP</span><b id="len">6</b></div>
   <div class="row"><span>分数</span><b id="score">0</b></div>
   <div class="row"><span>击杀</span><b id="kills">0</b></div>
-  <div class="row"><span>本关用时</span><b id="levelTime">00:00</b></div>
+  <div class="row"><span id="levelTimeLabel">本关用时</span><b id="levelTime">00:00</b></div>
+  <div class="row" id="endlessStageRow" hidden><span>无尽循环</span><b id="endlessStage">1 · 威胁 1</b></div>
+  <div class="row" id="endlessBuffRow" hidden><span>增益 / 储能</span><b id="endlessBuff">无</b></div>
   <div id="hpbar"><div id="hpfill"></div></div>
   <div id="toast"><span id="toasttext"></span><b id="toastbig"></b></div>
   <div id="objective">清光敌人，门会打开</div>
@@ -3348,6 +3459,7 @@
     <div class="big" id="ovscore"></div>
     <div class="big" id="ovtime"></div>
     <p id="ovdetail"></p>
+    <div id="endlessHistory" hidden></div>
     <p class="hint">按 <b>R</b> 重新开始</p>
     <div class="overlay-actions">
       <button class="menu-action" id="btnOverlayContinue" type="button" hidden>继续游戏</button>
@@ -3422,6 +3534,11 @@
       <div class="st-en">D E V O U R</div>
       <div class="st-divider" aria-hidden="true"><i></i></div>
       <button class="st-start" id="btnStart">开始游戏</button>
+      <button class="st-endless" id="btnEndless" type="button">
+        <span>无尽模式</span>
+        <small>80×45 竞技场 · 生存与最高分 · 十大首领循环</small>
+        <em>历史最佳<b id="endlessBest">0</b></em>
+      </button>
       <nav class="st-subs" aria-label="主菜单">
         <button class="st-sub-btn" id="btnContinue" disabled>继续游戏</button>
         <button class="st-sub-btn" id="btnSettings">设置</button>
@@ -3517,11 +3634,11 @@
 </section>
 
 <script src="vendor/three.min.js?v=20261117"></script>
-<script src="skills.js?v=20261129-mobilecontrols1"></script>
-<script src="game.js?v=20261129-damagerespawn1"></script>
+<script src="skills.js?v=20261129-endless1"></script>
+<script src="game.js?v=20261130-endless6"></script>
 <script src="campaign.js?v=20261125-unlockall1"></script>
 <script src="audio.js?v=20261121-settings2"></script>
 <script src="orientation.js?v=20261129-orientationoptional1"></script>
-<script src="start.js?v=20261129-joystick1"></script>
+<script src="start.js?v=20261129-endless1"></script>
 </body>
 </html>

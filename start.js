@@ -212,6 +212,15 @@
     }
   }
 
+  function startEndless() {
+    if (window.DevourAudio) window.DevourAudio.playGameplay();
+    screen.classList.add('gone');
+    window.setTimeout(() => { screen.style.display = 'none'; }, 460);
+    if (typeof window.startDevourEndless === 'function') {
+      window.startDevourEndless();
+    }
+  }
+
   function continueGame() {
     if (!window.DevourCampaign) return;
     if (window.DevourAudio) window.DevourAudio.playMenu();
@@ -227,10 +236,17 @@
     } catch (err) {
       /* localStorage may be unavailable when opened as a local file. */
     }
+    const endlessBest = window.DevourEndless?.getBestScore?.() || 0;
+    const endlessBestEl = document.getElementById('endlessBest');
+    if (endlessBestEl) endlessBestEl.textContent = String(endlessBest);
     if (window.DevourCampaign) window.DevourCampaign.refreshEntryState();
   }
 
   function restartGame() {
+    if (window.__devour?.mode === 'endless' && typeof window.startDevourEndless === 'function') {
+      window.startDevourEndless();
+      return;
+    }
     if (window.__devourApi && typeof window.__devourApi.resetGame === 'function') {
       const currentLevel = window.__devour && Number.isInteger(window.__devour.level)
         ? window.__devour.level
@@ -275,6 +291,7 @@
   }
 
   document.getElementById('btnStart').addEventListener('click', startGame);
+  document.getElementById('btnEndless').addEventListener('click', startEndless);
   document.getElementById('btnContinue').addEventListener('click', continueGame);
   document.getElementById('btnRestartGame').addEventListener('click', restartGame);
   document.getElementById('btnGameMap').addEventListener('click', returnToCampaignMap);
@@ -329,6 +346,7 @@
     /* file:// 下可能禁用 localStorage，忽略 */
   }
   if (window.DevourCampaign) window.DevourCampaign.refreshEntryState();
+  refreshBest();
 
   const sendKey = (type, key) => {
     window.dispatchEvent(new KeyboardEvent(type, { key, bubbles: true, cancelable: true }));

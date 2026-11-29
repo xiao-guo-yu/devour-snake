@@ -7,7 +7,14 @@
 
   // ---------- 常量 ----------
   const N = 45;
-  const HALF = (N - 1) / 2;
+  const CAMPAIGN_BOARD_W = 45;
+  const CAMPAIGN_BOARD_H = 45;
+  const ENDLESS_BOARD_W = 80;
+  const ENDLESS_BOARD_H = 45;
+  let BOARD_W = CAMPAIGN_BOARD_W;
+  let BOARD_H = CAMPAIGN_BOARD_H;
+  let HALF_X = (BOARD_W - 1) / 2;
+  let HALF_Z = (BOARD_H - 1) / 2;
   const STEP = 0.12;
   const START_LEN = 5;
   const MAX_BODY = 80;
@@ -299,6 +306,33 @@
   const TWO_STAR_DAMAGE_LIMIT = 20;
   const THREE_STAR_TIME_LIMIT = 180;
   const DAMAGE_SCORE_PENALTY = 25;
+  const ENDLESS_FOOD_TARGET = 24;
+  const ENDLESS_BUFF_FOOD_CHANCE = 0.05;
+  const ENDLESS_RED_FOOD_CHANCE = 0.05;
+  const ENDLESS_STORED_MAX = 9;
+  const ENDLESS_BOSS_FIRST_DELAY = 180;
+  const ENDLESS_BOSS_INTERVAL = 75;
+  const ENDLESS_BOSS_WARNING = 3;
+  const ENDLESS_STORAGE_KEY = 'devour-endless-v1';
+  const ENDLESS_WALL_SIZE = 3;
+  const ENDLESS_MOVER_SIZE = 3;
+  const ENDLESS_INITIAL_ENEMIES = 12;
+  const ENDLESS_WALL_INTERVAL = 15;
+  const ENDLESS_MOVER_DELAY = 10;
+  const ENDLESS_FREEZE_TIME = 2;
+  const ENDLESS_BOSS_ORDER = [
+    'rootcoil',
+    'pharaoh',
+    'magma_colossus',
+    'frost_dragon',
+    'storm_eagle',
+    'abyss_lord',
+    'black_curse_servant',
+    'blood_slave',
+    'black_mist_servant',
+    'black_wizard',
+  ];
+  const ENDLESS_BOSS_POINTS = [500, 550, 600, 700, 750, 900, 950, 1050, 1150, 1500];
 
   // 小怪数值按类型读取；速度单位为格/秒。
   const ENEMY_STATS = {
@@ -320,14 +354,14 @@
       contactRadius: 0.7, retreatSpeedMul: 0.4,
     },
     mummy: {
-      hp: 1, speed: 1.2, contactDamage: 2, contactCooldown: 1.3,
-      contactRadius: 0.74, retreatSpeedMul: 0.38,
-      eyeGlowCooldown: 5, eyeInvulnDuration: 2,
+      hp: 2, speed: 1.2, contactDamage: 2, contactCooldown: 1.3,
+      contactRadius: 1.036, retreatSpeedMul: 0.38,
+      eyeGlowCooldown: 5, eyeInvulnDuration: 4,
     },
     anubis: {
-      hp: 1, speed: 1.35, contactDamage: 2, contactCooldown: 1.2,
-      contactRadius: 0.76, retreatSpeedMul: 0.4,
-      shootCooldown: 5.5, shootRange: 24, projectileCount: 2, projectileSpread: 0.16,
+      hp: 3, speed: 1.35, contactDamage: 2, contactCooldown: 1.2,
+      contactRadius: 1.064, retreatSpeedMul: 0.4,
+      shootCooldown: 5.5, shootRange: 24, projectileCount: 3, projectileSpread: 0.16,
       staffGlow: true, pelletAbsorbHalfSize: 2,
     },
     magmaSlime: {
@@ -479,20 +513,24 @@
   scene.add(sun);
 
   // ---------- 坐标 ----------
-  const cellX = (i) => i - HALF;
-  const cellZ = (j) => j - HALF;
+  const cellX = (i) => i - HALF_X;
+  const cellZ = (j) => j - HALF_Z;
+  const worldToI = (x) => Math.round(x + HALF_X);
+  const worldToJ = (z) => Math.round(z + HALF_Z);
 
   // ---------- 地板 ----------
   const floorGeo = new THREE.BoxGeometry(0.96, 0.12, 0.96);
   const matA = new THREE.MeshStandardMaterial({ color: 0x12231a, roughness: 0.96 });
   const matB = new THREE.MeshStandardMaterial({ color: 0x1a3024, roughness: 0.96 });
-  const tilesA = new THREE.InstancedMesh(floorGeo, matA, Math.ceil((N * N) / 2));
-  const tilesB = new THREE.InstancedMesh(floorGeo, matB, Math.ceil((N * N) / 2));
-  {
+  const MAX_BOARD_CELLS = ENDLESS_BOARD_W * ENDLESS_BOARD_H;
+  const tilesA = new THREE.InstancedMesh(floorGeo, matA, Math.ceil(MAX_BOARD_CELLS / 2));
+  const tilesB = new THREE.InstancedMesh(floorGeo, matB, Math.ceil(MAX_BOARD_CELLS / 2));
+
+  function rebuildFloor() {
     const m = new THREE.Matrix4();
     let a = 0, b = 0;
-    for (let i = 0; i < N; i++) {
-      for (let j = 0; j < N; j++) {
+    for (let i = 0; i < BOARD_W; i++) {
+      for (let j = 0; j < BOARD_H; j++) {
         m.makeTranslation(cellX(i), -0.06, cellZ(j));
         if ((i + j) % 2 === 0) tilesA.setMatrixAt(a++, m);
         else tilesB.setMatrixAt(b++, m);
@@ -503,10 +541,11 @@
     tilesA.instanceMatrix.needsUpdate = true;
     tilesB.instanceMatrix.needsUpdate = true;
   }
+  rebuildFloor();
   scene.add(tilesA, tilesB);
 
   const lavaUnderlay = new THREE.Mesh(
-    new THREE.PlaneGeometry(N + 2, N + 2),
+    new THREE.PlaneGeometry(1, 1),
     new THREE.MeshBasicMaterial({
       color: 0xb43b08,
       transparent: true,
@@ -516,32 +555,40 @@
   );
   lavaUnderlay.rotation.x = -Math.PI / 2;
   lavaUnderlay.position.y = -0.13;
+  lavaUnderlay.scale.set(BOARD_W + 2, BOARD_H + 2, 1);
   lavaUnderlay.visible = false;
   scene.add(lavaUnderlay);
 
   // ---------- 外墙 ----------
   const wallMat = new THREE.MeshStandardMaterial({ color: 0x352d20, roughness: 0.88 });
   const wallGeo = new THREE.BoxGeometry(1, 1.1, 1);
-  {
-    const walls = new THREE.InstancedMesh(wallGeo, wallMat, (N + 2) * 4);
+  const boardWalls = new THREE.InstancedMesh(
+    wallGeo,
+    wallMat,
+    (ENDLESS_BOARD_W + ENDLESS_BOARD_H + 4) * 2
+  );
+  function rebuildWalls() {
     const m = new THREE.Matrix4();
-    const edge = HALF + 1;
+    const edgeX = HALF_X + 1;
+    const edgeZ = HALF_Z + 1;
     let k = 0;
-    for (let i = -1; i <= N; i++) {
-      m.makeTranslation(cellX(i), 0.5, -edge); walls.setMatrixAt(k++, m);
-      m.makeTranslation(cellX(i), 0.5, edge); walls.setMatrixAt(k++, m);
+    for (let i = -1; i <= BOARD_W; i++) {
+      m.makeTranslation(cellX(i), 0.5, -edgeZ); boardWalls.setMatrixAt(k++, m);
+      m.makeTranslation(cellX(i), 0.5, edgeZ); boardWalls.setMatrixAt(k++, m);
     }
-    for (let j = 0; j < N; j++) {
+    for (let j = 0; j < BOARD_H; j++) {
       // 左侧墙在 j=22 留一个门洞，通向出生小房间
-      if (j !== 22) {
-        m.makeTranslation(-edge, 0.5, cellZ(j));
-        walls.setMatrixAt(k++, m);
+      if (j !== 22 || BOARD_W !== CAMPAIGN_BOARD_W) {
+        m.makeTranslation(-edgeX, 0.5, cellZ(j));
+        boardWalls.setMatrixAt(k++, m);
       }
-      m.makeTranslation(edge, 0.5, cellZ(j)); walls.setMatrixAt(k++, m);
+      m.makeTranslation(edgeX, 0.5, cellZ(j)); boardWalls.setMatrixAt(k++, m);
     }
-    walls.count = k;
-    scene.add(walls);
+    boardWalls.count = k;
+    boardWalls.instanceMatrix.needsUpdate = true;
   }
+  rebuildWalls();
+  scene.add(boardWalls);
 
   // ---------- 出生小房间：在地图左侧外面，不占场内格子 ----------
   const START_ROOM = { i0: -5, i1: -2, j0: 21, j1: 24, doorI: -1, doorJ: 22 };
@@ -615,7 +662,7 @@
   const STUMP_COUNT = 8;
   const FROZEN_OBSTACLE_COUNT = 8;
 
-  const inBounds = (i, j) => i >= 0 && j >= 0 && i < N && j < N;
+  const inBounds = (i, j) => i >= 0 && j >= 0 && i < BOARD_W && j < BOARD_H;
   const mirrorBlocksCell = (i, j) => Boolean(
     state.mirrorPillars && state.mirrorPillars.some((pillar) => (
       pillar.alive && pillar.cells.some((cell) => cell.i === i && cell.j === j)
@@ -1779,6 +1826,52 @@
     }
   }
 
+  // ---------- 无尽模式危险物 ----------
+  const ENDLESS_ROCK_TEX = loadCharacterTexture(
+    'endless-rock-block.png',
+    null,
+    '20261129-endlessrocks1'
+  );
+  const ENDLESS_BOULDER_TEX = loadCharacterTexture(
+    'endless-rolling-boulder.png',
+    null,
+    '20261129-endlessrocks1'
+  );
+  const endlessWallMeshes = [];
+  for (let k = 0; k < 8; k++) {
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: ENDLESS_ROCK_TEX || null,
+      color: ENDLESS_ROCK_TEX ? 0xffffff : 0x6f695d,
+      transparent: true,
+      depthWrite: false,
+      opacity: 0,
+      fog: false,
+    }));
+    sprite.center.set(0.5, 0.22);
+    sprite.scale.set(ENDLESS_WALL_SIZE, ENDLESS_WALL_SIZE, 1);
+    sprite.visible = false;
+    sprite.renderOrder = 3;
+    scene.add(sprite);
+    endlessWallMeshes.push(sprite);
+  }
+
+  const endlessMoverMeshes = [];
+  for (let k = 0; k < 5; k++) {
+    const sprite = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: ENDLESS_BOULDER_TEX || null,
+      color: ENDLESS_BOULDER_TEX ? 0xffffff : 0x77736a,
+      transparent: true,
+      depthWrite: false,
+      fog: false,
+    }));
+    sprite.center.set(0.5, 0.42);
+    sprite.scale.set(ENDLESS_MOVER_SIZE, ENDLESS_MOVER_SIZE, 1);
+    sprite.visible = false;
+    sprite.renderOrder = 4;
+    scene.add(sprite);
+    endlessMoverMeshes.push(sprite);
+  }
+
   /** 把 2×2 的障碍块铺到场上，并同步贴图与位置 */
   function placeObstacles(seeds, tex) {
     obstacles.clear();
@@ -2095,13 +2188,32 @@
   const energyPelletMat = new THREE.MeshStandardMaterial({
     color: 0xff7a1a, emissive: 0xff4d00, emissiveIntensity: 2.1, roughness: 0.25,
   });
+  const specialPelletMats = {
+    blue: new THREE.MeshStandardMaterial({
+      color: 0x88eaff, emissive: 0x229dff, emissiveIntensity: 2.4, roughness: 0.18,
+    }),
+    purple: new THREE.MeshStandardMaterial({
+      color: 0xc79aff, emissive: 0x7938e8, emissiveIntensity: 2.4, roughness: 0.18,
+    }),
+    green: new THREE.MeshStandardMaterial({
+      color: 0x8fffc4, emissive: 0x16c77d, emissiveIntensity: 2.4, roughness: 0.18,
+    }),
+    red: new THREE.MeshStandardMaterial({
+      color: 0xff6b54, emissive: 0xff1f12, emissiveIntensity: 2.7, roughness: 0.2,
+    }),
+  };
   const pelletPool = [];
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 64; i++) {
     const mesh = new THREE.Mesh(pelletGeo, pelletMat);
     mesh.visible = false;
     scene.add(mesh);
     pelletPool.push(mesh);
   }
+
+  const pelletMaterial = (type) => {
+    if (type === 'energy') return energyPelletMat;
+    return specialPelletMats[type] || pelletMat;
+  };
 
   // ---------- 小怪（按关卡换皮：孢子囊 / 藤鞭 / 食蝇草） ----------
   const ENEMY_TINTS = [
@@ -3646,6 +3758,7 @@
 
   // ---------- 状态 ----------
   const state = {
+    mode: 'campaign',
     level: 0,
     phase: 'clear',
     cells: [],
@@ -3741,6 +3854,25 @@
     shootCdMul: 1,
     spawnGrace: 0,
     slowTimer: 0,
+    endlessStage: 1,
+    endlessBossTimer: 0,
+    endlessBossWarning: 0,
+    endlessBossIndex: 0,
+    endlessBossCycle: 1,
+    endlessBossesDefeated: 0,
+    endlessBossCooldown: 0,
+    endlessBossPending: null,
+    endlessSpawnTimer: 4,
+    endlessHazardTimer: 0,
+    endlessWallTimer: ENDLESS_WALL_INTERVAL,
+    endlessMoverTimer: ENDLESS_MOVER_DELAY,
+    endlessFreezeTimer: 0,
+    endlessStoredSegments: 0,
+    endlessRush: 0,
+    endlessFoods: 0,
+    endlessRunTime: 0,
+    endlessWalls: [],
+    endlessMovers: [],
     clearedNotified: new Set(),
   };
 
@@ -3750,10 +3882,16 @@
 
   const el = {
     level: document.getElementById('level'),
+    levelLabel: document.getElementById('levelLabel'),
     len: document.getElementById('len'),
     score: document.getElementById('score'),
     kills: document.getElementById('kills'),
     levelTime: document.getElementById('levelTime'),
+    levelTimeLabel: document.getElementById('levelTimeLabel'),
+    endlessStageRow: document.getElementById('endlessStageRow'),
+    endlessStage: document.getElementById('endlessStage'),
+    endlessBuffRow: document.getElementById('endlessBuffRow'),
+    endlessBuff: document.getElementById('endlessBuff'),
     hp: document.getElementById('hpfill'),
     objective: document.getElementById('objective'),
     bossbar: document.getElementById('bossbar'),
@@ -3783,11 +3921,15 @@
     levelIntroMeta: document.getElementById('levelIntroMeta'),
     overlay: document.getElementById('overlay'),
     overlayContinue: document.getElementById('btnOverlayContinue'),
+    overlayMap: document.getElementById('btnOverlayMap'),
+    overlayRestart: document.getElementById('btnOverlayRestart'),
+    overlayMenu: document.getElementById('btnOverlayMenu'),
     ovtitle: document.getElementById('ovtitle'),
     ovsub: document.getElementById('ovsub'),
     ovscore: document.getElementById('ovscore'),
     ovtime: document.getElementById('ovtime'),
     ovdetail: document.getElementById('ovdetail'),
+    endlessHistory: document.getElementById('endlessHistory'),
     help: document.getElementById('help'),
   };
 
@@ -3821,6 +3963,79 @@
     el.levelIntro.classList.add('show');
     if (levelIntroTimer) window.clearTimeout(levelIntroTimer);
     levelIntroTimer = window.setTimeout(() => el.levelIntro.classList.remove('show'), 3200);
+  }
+
+  function configureBoard(mode) {
+    const endless = mode === 'endless';
+    BOARD_W = endless ? ENDLESS_BOARD_W : CAMPAIGN_BOARD_W;
+    BOARD_H = endless ? ENDLESS_BOARD_H : CAMPAIGN_BOARD_H;
+    HALF_X = (BOARD_W - 1) / 2;
+    HALF_Z = (BOARD_H - 1) / 2;
+    rebuildFloor();
+    rebuildWalls();
+    lavaUnderlay.scale.set(BOARD_W + 2, BOARD_H + 2, 1);
+    obstacles.clear();
+    dynamicIce.clear();
+    icePillarMeshes.forEach((mesh) => { mesh.visible = false; });
+    stumpPlanes.forEach((mesh) => { mesh.visible = false; });
+  }
+
+  function loadEndlessHistory() {
+    try {
+      const parsed = JSON.parse(window.localStorage.getItem(ENDLESS_STORAGE_KEY) || '[]');
+      if (!Array.isArray(parsed)) return [];
+      return parsed
+        .filter((entry) => entry && Number.isFinite(Number(entry.score)))
+        .slice(0, 12)
+        .map((entry) => ({
+          score: Math.max(0, Math.floor(Number(entry.score))),
+          time: Math.max(0, Number(entry.time) || 0),
+          kills: Math.max(0, Math.floor(Number(entry.kills) || 0)),
+          foods: Math.max(0, Math.floor(Number(entry.foods) || 0)),
+          bossKills: Math.max(0, Math.floor(Number(entry.bossKills) || 0)),
+          cycle: Math.max(1, Math.floor(Number(entry.cycle) || 1)),
+          date: Number(entry.date) || Date.now(),
+        }));
+    } catch (err) {
+      return [];
+    }
+  }
+
+  function endlessBest(entries = loadEndlessHistory()) {
+    return entries.reduce((best, entry) => {
+      if (entry.score > best.score) best.score = entry.score;
+      if (entry.time > best.time) best.time = entry.time;
+      return best;
+    }, { score: 0, time: 0 });
+  }
+
+  function saveEndlessRecord(record) {
+    const entries = loadEndlessHistory();
+    entries.unshift(record);
+    entries.sort((a, b) => b.date - a.date);
+    const trimmed = entries.slice(0, 12);
+    try {
+      window.localStorage.setItem(ENDLESS_STORAGE_KEY, JSON.stringify(trimmed));
+    } catch (err) {
+      /* Results still render when local storage is unavailable. */
+    }
+    return trimmed;
+  }
+
+  function renderEndlessHistory(entries) {
+    if (!el.endlessHistory) return;
+    const best = endlessBest(entries);
+    const recent = entries.slice(0, 5);
+    el.endlessHistory.hidden = false;
+    el.endlessHistory.innerHTML = `
+      <div><b>历史最佳</b> ${best.score.toLocaleString('zh-CN')} 分 · ${formatLevelTime(best.time)}</div>
+      ${recent.length
+        ? recent.map((entry, index) => (
+          `<div>${index + 1}. ${entry.score.toLocaleString('zh-CN')} 分 · ` +
+          `${formatLevelTime(entry.time)} · 首领 ${entry.bossKills} · 循环 ${entry.cycle}</div>`
+        )).join('')
+        : '<div class="is-empty">尚无历史记录，完成第一局后会显示在这里。</div>'}
+    `;
   }
 
   function evaluateLevelStars(bodyLength, elapsed, damageTaken = state.damageTaken) {
@@ -3868,25 +4083,409 @@
 
   function randomFreeCell() {
     for (let tries = 0; tries < 400; tries++) {
-      const i = randInt(N), j = randInt(N);
+      const i = randInt(BOARD_W), j = randInt(BOARD_H);
       if (isObstacle(i, j)) continue;
       if (state.cells.some((c) => c.i === i && c.j === j)) continue;
       if (state.pellets.some((p) => p.i === i && p.j === j)) continue;
       if (state.enemies.some((e) => e.alive && Math.abs(e.i - i) + Math.abs(e.j - j) < 4)) continue;
+      if (state.endlessMovers.some((mover) => (
+        Math.hypot(cellX(i) - mover.x, cellZ(j) - mover.z) < 2.2
+      ))) continue;
       return { i, j };
     }
     return { i: 1, j: 1 };
   }
 
-  function spawnPellet() {
+  function choosePelletType() {
+    if (state.mode !== 'endless') {
+      return Math.random() < ENERGY_PELLET_CHANCE ? 'energy' : 'normal';
+    }
+    const roll = Math.random();
+    if (roll < ENDLESS_RED_FOOD_CHANCE) return 'red';
+    if (roll < ENDLESS_RED_FOOD_CHANCE + ENDLESS_BUFF_FOOD_CHANCE) {
+      return ['blue', 'purple', 'green'][randInt(3)];
+    }
+    return Math.random() < ENERGY_PELLET_CHANCE ? 'energy' : 'normal';
+  }
+
+  function spawnPellet(type = null) {
     if (state.pelletsOff) return; // 过关后不再生成豆子
     const c = randomFreeCell();
     state.pellets.push({
       i: c.i,
       j: c.j,
       phase: Math.random() * Math.PI * 2,
-      energy: Math.random() < ENERGY_PELLET_CHANCE,
+      type: type || choosePelletType(),
     });
+  }
+
+  function endlessDangerLevel() {
+    if (state.mode !== 'endless') return 1;
+    return Math.max(
+      1,
+      1 +
+      Math.floor(state.endlessRunTime / 45) +
+      Math.floor(state.endlessFoods / 20) +
+      Math.floor(state.score / 3500) +
+      Math.floor(state.endlessBossCycle - 1)
+    );
+  }
+
+  function endlessEnemyTypes() {
+    const t = state.endlessRunTime;
+    const pool = ['spore', 'vine', 'trap', 'scarab', 'mummy'];
+    if (t >= 40) pool.push('anubis', 'magmaSlime');
+    if (t >= 80) pool.push('obsidianBeetle', 'emberWisp');
+    if (t >= 120) pool.push('iceSlug', 'frostWolf', 'frostWisp', 'stormSkimmer');
+    if (t >= 150) pool.push('stormMoth', 'voidTick', 'abyssTentacle', 'soulWraith');
+    return pool;
+  }
+
+  function spawnEndlessEnemy() {
+    if (state.mode !== 'endless' || state.phase !== 'clear') return false;
+    const living = state.enemies.filter((enemy) => enemy.alive).length;
+    const target = Math.min(
+      28,
+      ENDLESS_INITIAL_ENEMIES + Math.floor(state.endlessRunTime / 45) * 2 +
+      Math.floor(state.endlessFoods / 20) +
+      Math.floor(state.score / 3500)
+    );
+    if (living >= target) return false;
+    const pool = endlessEnemyTypes();
+    return spawnEnemy(9, true, pool[randInt(pool.length)]);
+  }
+
+  function findEndlessWallPlacement() {
+    const head = state.cells[0] || { i: Math.floor(BOARD_W / 2), j: Math.floor(BOARD_H / 2) };
+    for (let tries = 0; tries < 160; tries++) {
+      const i = 2 + randInt(Math.max(1, BOARD_W - ENDLESS_WALL_SIZE - 3));
+      const j = 2 + randInt(Math.max(1, BOARD_H - ENDLESS_WALL_SIZE - 3));
+      const cells = [];
+      for (let di = 0; di < ENDLESS_WALL_SIZE; di++) {
+        for (let dj = 0; dj < ENDLESS_WALL_SIZE; dj++) {
+          cells.push({ i: i + di, j: j + dj });
+        }
+      }
+      if (cells.some((cell) => isObstacle(cell.i, cell.j))) continue;
+      if (cells.some((cell) => Math.abs(cell.i - head.i) + Math.abs(cell.j - head.j) < 7)) continue;
+      if (cells.some((cell) => state.pellets.some((p) => p.i === cell.i && p.j === cell.j))) continue;
+      if (cells.some((cell) => state.endlessWalls.some((wall) => (
+        wall.cells.some((other) => other.i === cell.i && other.j === cell.j)
+      )))) continue;
+      return { i, j, cells };
+    }
+    return null;
+  }
+
+  function spawnEndlessWall(immediate = false) {
+    if (state.endlessWalls.length >= 5) return false;
+    const placement = findEndlessWallPlacement();
+    if (!placement) return false;
+    const { i, j, cells } = placement;
+      const mesh = endlessWallMeshes.find((candidate) => !candidate.visible);
+      if (!mesh) return false;
+      mesh.visible = true;
+      mesh.position.set(
+        cellX(i + (ENDLESS_WALL_SIZE - 1) / 2),
+        1.05,
+        cellZ(j + (ENDLESS_WALL_SIZE - 1) / 2)
+      );
+      mesh.scale.setScalar(immediate ? ENDLESS_WALL_SIZE : 0.15);
+      mesh.material.opacity = immediate ? 1 : 0.48;
+      mesh.material.transparent = true;
+      state.endlessWalls.push({
+        i,
+        j,
+        cells,
+        mesh,
+        age: 0,
+        warning: immediate ? 0 : 1.1,
+        active: immediate,
+        open: false,
+      });
+      if (immediate) {
+        cells.forEach((cell) => obstacles.add(`${cell.i},${cell.j}`));
+      }
+      return true;
+  }
+
+  function relocateEndlessWalls() {
+    if (state.endlessWalls.length === 0) {
+      for (let index = 0; index < 5; index++) spawnEndlessWall(true);
+      return;
+    }
+    state.endlessWalls.forEach((wall) => {
+      if (wall.active) {
+        wall.cells.forEach((cell) => obstacles.delete(`${cell.i},${cell.j}`));
+      }
+    });
+    state.endlessWalls.forEach((wall) => {
+      const placement = findEndlessWallPlacement();
+      if (!placement) {
+        wall.cells.forEach((cell) => obstacles.add(`${cell.i},${cell.j}`));
+        return;
+      }
+      wall.i = placement.i;
+      wall.j = placement.j;
+      wall.cells = placement.cells;
+      wall.warning = 0;
+      wall.active = true;
+      wall.open = false;
+      wall.mesh.visible = true;
+      wall.mesh.position.set(
+        cellX(wall.i + (ENDLESS_WALL_SIZE - 1) / 2),
+        1.05,
+        cellZ(wall.j + (ENDLESS_WALL_SIZE - 1) / 2)
+      );
+      wall.mesh.scale.setScalar(ENDLESS_WALL_SIZE);
+      wall.mesh.material.opacity = 1;
+      wall.cells.forEach((cell) => obstacles.add(`${cell.i},${cell.j}`));
+    });
+    toast('岩石换位', '临时墙已移动到新的位置');
+  }
+
+  function clearEndlessWall(wall) {
+    if (!wall) return;
+    if (wall.active && !wall.open) {
+      wall.cells.forEach((cell) => obstacles.delete(`${cell.i},${cell.j}`));
+    }
+    wall.mesh.visible = false;
+  }
+
+  function spawnEndlessMover() {
+    if (state.endlessMovers.length >= 2) return false;
+    const mesh = endlessMoverMeshes.find((candidate) => !candidate.visible);
+    if (!mesh) return false;
+    const horizontal = Math.random() < 0.5;
+    const forward = Math.random() < 0.5;
+    const laneSpan = horizontal ? BOARD_H : BOARD_W;
+    const laneCell = 2 + randInt(Math.max(1, laneSpan - 4));
+    const lane = horizontal
+      ? cellZ(laneCell + (ENDLESS_MOVER_SIZE - 1) / 2)
+      : cellX(laneCell + (ENDLESS_MOVER_SIZE - 1) / 2);
+    const start = horizontal
+      ? (forward ? -HALF_X - 2 : HALF_X + 2)
+      : (forward ? -HALF_Z - 2 : HALF_Z + 2);
+    const dir = horizontal
+      ? { x: forward ? 1 : -1, z: 0 }
+      : { x: 0, z: forward ? 1 : -1 };
+    mesh.visible = true;
+    mesh.material.rotation = 0;
+    const mover = {
+      mesh,
+      x: horizontal ? start : lane,
+      z: horizontal ? lane : start,
+      dx: dir.x,
+      dz: dir.z,
+      speed: 1.22 + Math.random() * 0.18,
+      spin: (horizontal ? dir.x : dir.z) * (2.2 + Math.random() * 0.55),
+      hitCooldown: 0,
+      phase: Math.random() * Math.PI * 2,
+    };
+    state.endlessMovers.push(mover);
+    return true;
+  }
+
+  function clearEndlessHazards() {
+    state.endlessWalls.forEach(clearEndlessWall);
+    state.endlessWalls.length = 0;
+    state.endlessMovers.forEach((mover) => { mover.mesh.visible = false; });
+    state.endlessMovers.length = 0;
+  }
+
+  function updateEndlessHazards(dt) {
+    if (state.mode !== 'endless' || state.phase === 'boss') return;
+    for (let k = state.endlessWalls.length - 1; k >= 0; k--) {
+      const wall = state.endlessWalls[k];
+      wall.age += dt;
+      if (wall.warning > 0) {
+        wall.warning = Math.max(0, wall.warning - dt);
+        const grow = 1 - wall.warning / 1.1;
+        wall.mesh.scale.setScalar(0.15 + grow * (ENDLESS_WALL_SIZE - 0.15));
+        wall.mesh.material.opacity = 0.18 + grow * 0.64;
+        if (wall.warning === 0) {
+          wall.active = true;
+          wall.mesh.material.opacity = 1;
+          wall.cells.forEach((cell) => obstacles.add(`${cell.i},${cell.j}`));
+          toast('岩壁升起', '注意临时墙体');
+        }
+        continue;
+      }
+      wall.mesh.material.opacity = 0.94 + Math.sin(state.time * 5 + wall.i) * 0.05;
+      if (wall.open) {
+        clearEndlessWall(wall);
+        state.endlessWalls.splice(k, 1);
+      }
+    }
+
+    for (let k = state.endlessMovers.length - 1; k >= 0; k--) {
+      const mover = state.endlessMovers[k];
+      mover.hitCooldown = Math.max(0, mover.hitCooldown - dt);
+      mover.x += mover.dx * mover.speed * dt;
+      mover.z += mover.dz * mover.speed * dt;
+      const outside = mover.x < -HALF_X - 2.4 || mover.x > HALF_X + 2.4 ||
+        mover.z < -HALF_Z - 2.4 || mover.z > HALF_Z + 2.4;
+      if (outside) {
+        mover.mesh.visible = false;
+        state.endlessMovers.splice(k, 1);
+        continue;
+      }
+      mover.mesh.position.set(mover.x, 1.15, mover.z);
+      mover.mesh.material.rotation += mover.spin * dt;
+      if (
+        mover.hitCooldown <= 0 &&
+        bodyDistanceSq(mover.x, mover.z) <
+        (ENDLESS_MOVER_SIZE / 2) * (ENDLESS_MOVER_SIZE / 2)
+      ) {
+        mover.hitCooldown = 1.3;
+        state.slowTimer = Math.max(state.slowTimer, 2);
+        damage(1, 'contact');
+      }
+    }
+
+  }
+
+  function endlessBossName(kind) {
+    return {
+      rootcoil: '枯树 · ROOTCOIL',
+      pharaoh: '黄金法老 · PHARAOH',
+      magma_colossus: '熔岩巨像 · MAGMA COLOSSUS',
+      frost_dragon: '凛冬冰龙 · FROST DRAGON',
+      storm_eagle: '风暴巨鹰 · STORM EAGLE',
+      abyss_lord: '深渊影主 · ABYSSAL SHADE',
+      black_curse_servant: '黑咒侍从 · BLACK CURSE ATTENDANT',
+      blood_slave: '畸变血奴 · MUTATED BLOOD SLAVE',
+      black_mist_servant: '黑雾魔侍 · BLACK MIST SERVANT',
+      black_wizard: '黑巫师 · THE BLACK WIZARD',
+    }[kind] || '未知首领';
+  }
+
+  function queueEndlessBoss() {
+    if (state.mode !== 'endless' || state.phase === 'boss' || state.endlessBossPending) return;
+    const kind = ENDLESS_BOSS_ORDER[state.endlessBossIndex % ENDLESS_BOSS_ORDER.length];
+    state.endlessBossPending = kind;
+    state.phase = 'bossWarning';
+    state.endlessBossWarning = ENDLESS_BOSS_WARNING;
+    state.enemies.forEach((enemy) => { enemy.alive = false; });
+    enemyPool.forEach((mesh) => { mesh.visible = false; });
+    clearCombatResidue();
+    clearEndlessHazards();
+    state.spawnGrace = Math.max(state.spawnGrace, 2.5);
+    showLevelIntro(
+      `无尽循环 ${state.endlessBossCycle} · 首领 ${state.endlessBossIndex + 1}/10`,
+      endlessBossName(kind),
+      '首领即将降临 · 普通威胁暂时退场'
+    );
+    toast('首领警戒', `${endlessBossName(kind)} · 3 秒后登场`);
+    updateHud();
+  }
+
+  function spawnEndlessBoss(kind) {
+    spawnBoss(kind);
+    state.phase = 'boss';
+    const cycle = Math.max(1, state.endlessBossCycle);
+    const hpScale = 1 + (cycle - 1) * 0.25;
+    state.boss.hp = Math.round(state.boss.hp * hpScale);
+    state.boss.max = state.boss.hp;
+    state.boss.endlessCycle = cycle;
+    state.boss.endlessSpeedScale = Math.min(1.5, 1 + (cycle - 1) * 0.08);
+    state.boss.endlessDamageBonus = Math.min(3, Math.floor((cycle - 1) / 2));
+    state.endlessBossPending = null;
+    state.endlessBossWarning = 0;
+    state.spawnGrace = 2.2;
+    updateHud();
+  }
+
+  function endlessBossDefeated(bossKind) {
+    const orderIndex = Math.max(
+      0,
+      ENDLESS_BOSS_ORDER.indexOf(bossKind) >= 0
+        ? ENDLESS_BOSS_ORDER.indexOf(bossKind)
+        : state.endlessBossIndex % ENDLESS_BOSS_ORDER.length
+    );
+    const reward = ENDLESS_BOSS_POINTS[orderIndex] * state.endlessBossCycle;
+    state.score += reward;
+    state.endlessBossesDefeated += 1;
+    state.endlessBossIndex += 1;
+    state.endlessBossCooldown = ENDLESS_BOSS_INTERVAL;
+    state.boss = null;
+    state.phase = 'clear';
+    state.doorOpen = false;
+    state.pelletsOff = false;
+    state.invuln = Math.max(state.invuln, 2);
+    growBy(3);
+    clearCombatResidue();
+    clearEndlessHazards();
+    while (state.pellets.length < ENDLESS_FOOD_TARGET) spawnPellet();
+    if (state.endlessBossIndex >= ENDLESS_BOSS_ORDER.length) {
+      state.endlessBossIndex = 0;
+      state.endlessBossCycle += 1;
+      showLevelIntro(
+        `无尽循环 ${state.endlessBossCycle}`,
+        '十大首领已被吞噬',
+        '更强的一轮循环即将开始'
+      );
+    }
+    updateHud();
+    toast(
+      '首领吞噬',
+      `+${reward.toLocaleString('zh-CN')} 分 · 体长 +3 · ${ENDLESS_BOSS_INTERVAL} 秒后迎战下一首领`
+    );
+  }
+
+  function updateEndlessBossCycle(dt) {
+    if (state.mode !== 'endless' || state.over) return;
+    if (state.endlessBossPending && state.phase !== 'boss') {
+      state.endlessBossWarning = Math.max(0, state.endlessBossWarning - dt);
+      if (state.endlessBossWarning <= 0) spawnEndlessBoss(state.endlessBossPending);
+      return;
+    }
+    if (state.phase === 'boss') return;
+    if (state.endlessBossCooldown > 0) {
+      state.endlessBossCooldown = Math.max(0, state.endlessBossCooldown - dt);
+      return;
+    }
+    state.endlessBossTimer = Math.max(0, state.endlessBossTimer - dt);
+    if (state.endlessBossTimer <= 0) queueEndlessBoss();
+  }
+
+  function updateEndlessDirector(dt) {
+    if (state.mode !== 'endless' || state.over || state.paused) return;
+    state.endlessRunTime += dt;
+    state.endlessStage = endlessDangerLevel();
+    state.endlessRush = Math.min(0.5, Math.floor(state.endlessFoods / 10) * 0.02);
+    state.endlessFreezeTimer = Math.max(0, state.endlessFreezeTimer - dt);
+
+    while (state.pellets.length < ENDLESS_FOOD_TARGET) spawnPellet();
+    if (state.phase !== 'clear') return;
+
+    const target = Math.min(
+      28,
+      ENDLESS_INITIAL_ENEMIES + Math.floor(state.endlessRunTime / 45) * 2 +
+      Math.floor(state.endlessFoods / 20) +
+      Math.floor(state.score / 3500)
+    );
+    const living = state.enemies.filter((enemy) => enemy.alive).length;
+    state.endlessSpawnTimer = Math.max(0, state.endlessSpawnTimer - dt);
+    if (living < target && state.endlessSpawnTimer <= 0) {
+      spawnEndlessEnemy();
+      const interval = Math.max(
+        1.15,
+        4 - state.endlessRunTime / 85 - state.endlessFoods / 180 - state.score / 30000
+      );
+      state.endlessSpawnTimer = interval * (0.75 + Math.random() * 0.5);
+    }
+
+    state.endlessWallTimer -= dt;
+    if (state.endlessWallTimer <= 0) {
+      relocateEndlessWalls();
+      state.endlessWallTimer = ENDLESS_WALL_INTERVAL;
+    }
+    state.endlessMoverTimer -= dt;
+    if (state.endlessMoverTimer <= 0) {
+      if (state.endlessMovers.length < 2) spawnEndlessMover();
+      state.endlessMoverTimer = ENDLESS_MOVER_DELAY;
+    }
   }
 
   function clearIceObstacles() {
@@ -3925,11 +4524,14 @@
     if (dynamicIce.size >= ICE_MAX_PILLARS * 2) return false;
     const mesh = icePillarMeshes.find((item) => !item.visible);
     if (!mesh) return false;
-    const head = state.cells[0] || { i: HALF, j: HALF };
+    const head = state.cells[0] || { i: Math.floor(HALF_X), j: Math.floor(HALF_Z) };
     let cell = forcedCell;
     if (!cell) {
       for (let tries = 0; tries < 500; tries++) {
-        const candidate = { i: 3 + randInt(N - 6), j: 3 + randInt(N - 6) };
+        const candidate = {
+          i: 3 + randInt(Math.max(1, BOARD_W - 6)),
+          j: 3 + randInt(Math.max(1, BOARD_H - 6)),
+        };
         if (!icePillarFits(candidate, head)) continue;
         cell = candidate;
         break;
@@ -4001,7 +4603,8 @@
       trailTimer: 0.2,
       hidden: false,
       revealTimer: 0,
-      hp: spawnStats.hp,
+      hp: endlessEnemyHp(spawnStats.hp),
+      maxHp: endlessEnemyHp(spawnStats.hp),
       speedMul: 1,
       eyeTimer: spawnStats.eyeGlowCooldown || 0,
       invulnTimer: 0,
@@ -4064,12 +4667,12 @@
   }
 
   function spawnEnemy(distFromHead = 10, isRespawn = false, forcedType = null) {
-    const h = state.cells[0] || { i: HALF, j: HALF };
+    const h = state.cells[0] || { i: Math.floor(HALF_X), j: Math.floor(HALF_Z) };
     const slot = state.enemies.find((e) => !e.alive);
     if (!slot) return;
     const spawnType = forcedType || (isRespawn ? chooseRespawnEnemyType() : (slot.type || 'spore'));
     for (let tries = 0; tries < 300; tries++) {
-      const i = randInt(N), j = randInt(N);
+      const i = randInt(BOARD_W), j = randInt(BOARD_H);
       if (isObstacle(i, j)) continue;
       if (Math.abs(i - h.i) + Math.abs(j - h.j) < distFromHead) continue;
       if (state.enemies.some((e) => e.alive && e.i === i && e.j === j)) continue;
@@ -4082,9 +4685,9 @@
   }
 
   function findIceSlugSplitCell(parent) {
-    const head = state.cells[0] || { i: HALF, j: HALF };
-    const parentI = Math.round(parent.x + HALF);
-    const parentJ = Math.round(parent.z + HALF);
+    const head = state.cells[0] || { i: Math.floor(HALF_X), j: Math.floor(HALF_Z) };
+    const parentI = worldToI(parent.x);
+    const parentJ = worldToJ(parent.z);
     const offsets = [
       [1, 0], [1, 1], [0, 1], [-1, 1],
       [-1, 0], [-1, -1], [0, -1], [1, -1],
@@ -4110,7 +4713,7 @@
       }
     }
     for (let tries = 0; tries < 200; tries++) {
-      const i = randInt(N), j = randInt(N);
+      const i = randInt(BOARD_W), j = randInt(BOARD_H);
       if (fits(i, j, 6, 6)) return { i, j };
     }
     return null;
@@ -4331,8 +4934,8 @@
   function tryStartWolfCharge(e, detectionRange = WOLF_POUNCE_RANGE) {
     const head = state.cells[0];
     if (!head) return false;
-    const wi = Math.round(e.x + HALF);
-    const wj = Math.round(e.z + HALF);
+    const wi = worldToI(e.x);
+    const wj = worldToJ(e.z);
     const di = head.i - wi;
     const dj = head.j - wj;
     if (di === 0 && dj === 0) return false;
@@ -4379,8 +4982,8 @@
       const length = Math.hypot(dx, dz) || 1;
       const nx = e.x + (dx / length) * speed * dt;
       const nz = e.z + (dz / length) * speed * dt;
-      const ci = Math.round(nx + HALF);
-      const cj = Math.round(nz + HALF);
+      const ci = worldToI(nx);
+      const cj = worldToJ(nz);
       if (!inBounds(ci, cj) || isObstacle(ci, cj)) continue;
       if (state.cells.some((cell) => cell.i === ci && cell.j === cj)) continue;
       if (state.enemies.some((other) => other !== e && other.alive && other.i === ci && other.j === cj)) continue;
@@ -4438,8 +5041,8 @@
       const len = Math.hypot(dx, dz) || 1;
       const nx = e.x + (dx / len) * speed * dt;
       const nz = e.z + (dz / len) * speed * dt;
-      const ci = Math.round(nx + HALF);
-      const cj = Math.round(nz + HALF);
+      const ci = worldToI(nx);
+      const cj = worldToJ(nz);
       if (!inBounds(ci, cj) || isObstacle(ci, cj)) continue;
       if (state.cells.some((cell) => cell.i === ci && cell.j === cj)) continue;
       const score = Math.hypot(targetX - nx, targetZ - nz);
@@ -4527,8 +5130,8 @@
       const eased = progress * progress * (3 - 2 * progress);
       e.x = e.wolfPounceFrom.x + (e.wolfPounceTarget.x - e.wolfPounceFrom.x) * eased;
       e.z = e.wolfPounceFrom.z + (e.wolfPounceTarget.z - e.wolfPounceFrom.z) * eased;
-      e.i = Math.round(e.x + HALF);
-      e.j = Math.round(e.z + HALF);
+      e.i = worldToI(e.x);
+      e.j = worldToJ(e.z);
       mesh.material.color.setHex(0xffffff);
       mesh.position.set(e.x, 0.62 + Math.sin(progress * Math.PI) * 0.42, e.z);
       if (!e.wolfPounceHitDone &&
@@ -4675,8 +5278,8 @@
   }
 
   function wispOrbTouchesObstacle(x, z, radius) {
-    const baseI = Math.round(x + HALF);
-    const baseJ = Math.round(z + HALF);
+    const baseI = worldToI(x);
+    const baseJ = worldToJ(z);
     for (let di = -1; di <= 1; di++) {
       for (let dj = -1; dj <= 1; dj++) {
         const i = baseI + di;
@@ -4717,8 +5320,8 @@
       );
       spike.mesh.rotation.y += dt * 2.2;
       spike.mesh.scale.setScalar(1 + Math.sin(state.time * 8 + k) * 0.06);
-      const ci = Math.round(spike.x + HALF);
-      const cj = Math.round(spike.z + HALF);
+      const ci = worldToI(spike.x);
+      const cj = worldToJ(spike.z);
       if (bodyDistanceSq(spike.x, spike.z) < 0.74 * 0.74) {
         damage(1, 'projectile');
         spike.life = 0;
@@ -4743,8 +5346,8 @@
         e.wispMoveTimer = 0.55 + Math.random() * 0.25;
         const directions = [[1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0], [-1, -1], [0, -1], [1, -1]];
         const [di, dj] = directions[randInt(directions.length)];
-        const i = Math.max(0, Math.min(N - 1, Math.round(e.x + HALF) + di));
-        const j = Math.max(0, Math.min(N - 1, Math.round(e.z + HALF) + dj));
+        const i = Math.max(0, Math.min(BOARD_W - 1, worldToI(e.x) + di));
+        const j = Math.max(0, Math.min(BOARD_H - 1, worldToJ(e.z) + dj));
         e.i = i;
         e.j = j;
         e.x = cellX(i);
@@ -4827,7 +5430,16 @@
     return ENEMY_STATS[type] || ENEMY_STATS.spore;
   }
 
+  function endlessEnemyHp(baseHp) {
+    if (state.mode !== 'endless') return baseHp;
+    const cycle = Math.max(1, state.endlessBossCycle);
+    const survivedMinutes = Math.floor(state.endlessRunTime / 60);
+    const scale = 1 + (cycle - 1) * 0.10 + survivedMinutes * 0.05;
+    return Math.max(1, Math.round(baseHp * scale));
+  }
+
   function enemyRenderScale(type) {
+    if (type === 'mummy' || type === 'anubis') return 1.4;
     if (type === 'iceSlug') return 0.8;
     if (type === 'frostWolf') return WOLF_RENDER_SCALE;
     if (type === 'emberWisp') return WISP_RENDER_SCALE;
@@ -4856,16 +5468,44 @@
 
   function updateHud() {
     const len = state.cells.length;
-    const position = campaignPosition(state.level);
-    el.level.textContent = `${position.region + 1}-${position.node} / ${position.count}`;
+    if (state.mode === 'endless') {
+      el.level.textContent = `无限 · 威胁 ${state.endlessStage}`;
+      if (el.levelLabel) el.levelLabel.textContent = '无尽进度';
+      if (el.levelTimeLabel) el.levelTimeLabel.textContent = '存活时间';
+    } else {
+      const position = campaignPosition(state.level);
+      el.level.textContent = `${position.region + 1}-${position.node} / ${position.count}`;
+      if (el.levelLabel) el.levelLabel.textContent = '区域关卡';
+      if (el.levelTimeLabel) el.levelTimeLabel.textContent = '本关用时';
+    }
     el.len.textContent = String(len);
     el.score.textContent = String(state.score);
     el.kills.textContent = String(state.kills);
     el.hp.style.width = `${Math.max(0, Math.min(100, (len / 24) * 100))}%`;
+    if (el.endlessStageRow) el.endlessStageRow.hidden = state.mode !== 'endless';
+    if (el.endlessBuffRow) el.endlessBuffRow.hidden = state.mode !== 'endless';
+    if (state.mode === 'endless') {
+      if (el.endlessStage) {
+        el.endlessStage.textContent = `${state.endlessBossCycle} · 威胁 ${state.endlessStage}`;
+      }
+      if (el.endlessBuff) {
+        const buffs = [];
+        if (state.endlessStoredSegments > 0) {
+          buffs.push(`储能 ${state.endlessStoredSegments}/${ENDLESS_STORED_MAX}`);
+        }
+        if (state.endlessFreezeTimer > 0) buffs.push(`冰冻 ${Math.ceil(state.endlessFreezeTimer)}s`);
+        if (state.invuln > 0 && state.invuln > INVULN + 0.1) buffs.push(`无敌 ${Math.ceil(state.invuln)}s`);
+        el.endlessBuff.textContent = buffs.join(' · ') || '无';
+      }
+    }
 
     if (state.phase === 'boss' && state.boss && state.boss.alive) {
       el.bossbar.style.display = 'block';
       el.bfill.style.width = `${Math.max(0, (state.boss.hp / state.boss.max) * 100)}%`;
+      if (state.mode === 'endless') {
+        el.bname.textContent =
+          `${endlessBossName(state.boss.kind)} · ${state.endlessBossCycle}轮 ${state.endlessBossIndex + 1}/10`;
+      }
       const isBlackBoss = isBlackGorgeBoss(state.boss.kind);
       const showShield = state.boss.kind === 'pharaoh' || isBlackBoss;
       el.bshield.hidden = !showShield;
@@ -4923,7 +5563,22 @@
     }
 
     let obj = '';
-    if (state.phase === 'clear') {
+    if (state.mode === 'endless') {
+      if (state.phase === 'boss') {
+        obj = '击败首领 · 无尽战斗继续';
+      } else if (state.endlessBossPending) {
+        obj = `首领降临：${endlessBossName(state.endlessBossPending)} · ${Math.ceil(state.endlessBossWarning)}s`;
+      } else {
+        const nextIndex = state.endlessBossTimer > 0
+          ? state.endlessBossIndex
+          : state.endlessBossIndex + 1;
+        const nextBoss = ENDLESS_BOSS_ORDER[nextIndex % ENDLESS_BOSS_ORDER.length];
+        const delay = state.endlessBossTimer > 0
+          ? state.endlessBossTimer
+          : state.endlessBossCooldown;
+        obj = `下一位：${endlessBossName(nextBoss)} · ${Math.ceil(Math.max(0, delay))}s`;
+      }
+    } else if (state.phase === 'clear') {
       const left = state.enemies.filter((e) => e.alive).length;
       obj = left > 0 ? `清光敌人（剩余 ${left}）` : '门已打开 → 进入传送门';
     } else if (state.phase === 'boss') {
@@ -5032,6 +5687,84 @@
       wall: 0x1c1012, ea: 0x2d0304, eb: 0x3a0405,
     },
   };
+
+  function startEndlessArena() {
+    state.level = -1;
+    state.phase = 'clear';
+    state.levelTime = 0;
+    state.damageTaken = 0;
+    state.timerDisplayedSecond = -1;
+    state.doorOpen = false;
+    state.boss = null;
+    state.pelletsOff = false;
+    state.pellets.length = 0;
+    state.enemies.forEach((enemy) => { enemy.alive = false; });
+    enemyPool.forEach((mesh) => { mesh.visible = false; });
+    bossMesh.visible = false;
+    startRoom.visible = false;
+    spawnDoorGroup.visible = false;
+    doorPlug.visible = false;
+    clearEndlessHazards();
+
+    const centerI = Math.floor(BOARD_W / 2);
+    state.cells.length = 0;
+    for (let k = 0; k < START_LEN; k++) {
+      state.cells.push({ i: centerI, j: BOARD_H - 5 + k });
+    }
+    state.dir = { i: 0, j: -1 };
+    state.progress = 1;
+    state.prevTail = null;
+    state.invuln = 1.2;
+    state.spawnEmerging = false;
+    state.spawnPending = 0;
+    state.spawnGrace = 1.2;
+    state.roomActive = false;
+    state.roomTimer = 0;
+    state.endlessStage = 1;
+    state.endlessBossTimer = ENDLESS_BOSS_FIRST_DELAY;
+    state.endlessBossWarning = 0;
+    state.endlessBossIndex = 0;
+    state.endlessBossCycle = 1;
+    state.endlessBossesDefeated = 0;
+    state.endlessBossCooldown = 0;
+    state.endlessBossPending = null;
+    state.endlessSpawnTimer = 2.5;
+    state.endlessWallTimer = ENDLESS_WALL_INTERVAL;
+    state.endlessMoverTimer = ENDLESS_MOVER_DELAY;
+    state.endlessFreezeTimer = 0;
+    state.endlessStoredSegments = 0;
+    state.endlessRush = 0;
+    state.endlessFoods = 0;
+    state.endlessRunTime = 0;
+    state.roomEnemyTypes = endlessEnemyTypes();
+
+    const tint = THEMES.green;
+    scene.fog.color.setHex(tint.fog);
+    scene.background.setHex(tint.fog);
+    matA.color.setHex(tint.a);
+    matB.color.setHex(tint.b);
+    matA.emissive.setHex(tint.ea);
+    matB.emissive.setHex(tint.eb);
+    matA.emissiveIntensity = 0.16;
+    matB.emissiveIntensity = 0.16;
+    wallMat.color.setHex(tint.wall);
+    hemi.color.setHex(tint.hemi);
+    hemi.groundColor.setHex(0x07100b);
+    hemi.intensity = 0.82;
+    sun.color.setHex(0xffd99b);
+    sun.intensity = 1.05;
+    lavaUnderlay.visible = false;
+    document.body.dataset.gameTheme = 'green';
+
+    for (let k = 0; k < 8; k++) spawnPellet();
+    for (let k = 0; k < 5; k++) spawnEndlessWall(true);
+    for (let k = 0; k < ENDLESS_INITIAL_ENEMIES; k++) spawnEndlessEnemy();
+    viewMode = 'follow';
+    if (el.mode) el.mode.textContent = '视角：跟随（F 切换）';
+    showLevelIntro('ENDLESS RUN · 80 × 45', '无尽征途', '生存、吞噬、迎战十大首领');
+    updateHud();
+    revealSkillHud();
+  }
 
   function startLevel(idx) {
     const room = ROOMS[idx] || ROOMS[0];
@@ -5292,7 +6025,12 @@
               : (isBlackBoss
                 ? (isBlackWizard ? 3.5 : 3.0)
                 : (isPharaoh ? PHARAOH_CONTACT_RADIUS : 2.5)))));
-    const startCell = isBlackCurse ? BLACK_CURSE_BOSS_CELL : BOSS_CELL;
+    const startCell = state.mode === 'endless'
+      ? {
+        i: Math.floor(BOARD_W / 2),
+        j: isBlackCurse ? 4 : Math.floor(BOARD_H / 2),
+      }
+      : (isBlackCurse ? BLACK_CURSE_BOSS_CELL : BOSS_CELL);
     const start = { x: cellX(startCell.i), z: cellZ(startCell.j) };
     state.boss = {
       alive: true,
@@ -5516,13 +6254,13 @@
 
   function clearEnergyPelletsNearPharaoh(b, dt) {
     b.pharaohEnergyClearToastTimer = Math.max(0, b.pharaohEnergyClearToastTimer - dt);
-    const centerI = Math.round(b.x + HALF);
-    const centerJ = Math.round(b.z + HALF);
+    const centerI = worldToI(b.x);
+    const centerJ = worldToJ(b.z);
     const radiusSq = PHARAOH_ENERGY_CLEAR_RADIUS * PHARAOH_ENERGY_CLEAR_RADIUS;
     let cleared = 0;
     for (let index = state.pellets.length - 1; index >= 0; index--) {
       const pellet = state.pellets[index];
-      if (!pellet.energy) continue;
+      if (pellet.type !== 'energy') continue;
       const dx = pellet.i - centerI;
       const dz = pellet.j - centerJ;
       if (dx * dx + dz * dz > radiusSq) continue;
@@ -5553,6 +6291,10 @@
     clearBlackGorgeEffects();
     colossusShadow.visible = false;
     colossusImpactRing.visible = false;
+    if (state.mode === 'endless') {
+      endlessBossDefeated(bossKind);
+      return;
+    }
     const finalBoss = bossKind === 'black_wizard';
     state.phase = finalBoss ? 'exit' : 'pick';
     state.doorOpen = finalBoss;
@@ -5680,6 +6422,9 @@
 
   function damage(n, source = 'generic') {
     if (state.over || state.invuln > 0) return;
+    if (state.mode === 'endless' && state.phase === 'boss' && state.boss) {
+      n += state.boss.endlessDamageBonus || 0;
+    }
     if (state.shieldTimer > 0 && (source === 'contact' || source === 'projectile')) {
       state.shieldFlash = 0.16;
       return;
@@ -5718,6 +6463,71 @@
     updateHud();
   }
 
+  function canSpendBody(cost, minRemaining = 2) {
+    return state.endlessStoredSegments + Math.max(0, state.cells.length - minRemaining) >= cost;
+  }
+
+  function spendBody(cost, minRemaining = 2) {
+    if (!canSpendBody(cost, minRemaining)) return false;
+    let remaining = cost;
+    const stored = Math.min(remaining, state.endlessStoredSegments);
+    if (stored > 0) {
+      state.endlessStoredSegments -= stored;
+      remaining -= stored;
+    }
+    for (let k = 0; k < remaining; k++) state.cells.pop();
+    state.prevTail = null;
+    updateHud();
+    return true;
+  }
+
+  function applyEndlessFood(pellet, lengthBefore) {
+    const type = pellet.type || (pellet.energy ? 'energy' : 'normal');
+    state.eaten += 1;
+    state.endlessFoods += 1;
+    if (type === 'normal') {
+      state.score += 10;
+      state.prevTail = null;
+      return;
+    }
+    if (type === 'energy') {
+      state.score += 25;
+      growBy(2);
+      toast('能量豆', '体长 +3 · 分数 +25');
+      return;
+    }
+    if (type === 'red') {
+      state.score += 80;
+      state.damageTaken += 1;
+      state.hitFlash = 0.22;
+      const targetLength = Math.max(1, lengthBefore - 3);
+      while (state.cells.length > targetLength) state.cells.pop();
+      state.prevTail = null;
+      if (lengthBefore <= 3 || state.cells.length <= 1) {
+        gameOver('吞下危险食物，身体被反噬吞没。');
+      } else {
+        toast('危险食物', '+80 分 · 累计损失 3 节体长');
+      }
+      return;
+    }
+
+    state.score += 15;
+    state.prevTail = null;
+    if (type === 'blue') {
+      state.endlessFreezeTimer = Math.max(state.endlessFreezeTimer, ENDLESS_FREEZE_TIME);
+      toast('寒霜食物', '全场怪物与 Boss 冰冻 2 秒 · 分数 +15');
+    } else if (type === 'purple') {
+      state.invuln = Math.max(state.invuln, 4);
+      toast('虚空食物', '无敌 4 秒 · 分数 +15');
+    } else if (type === 'green') {
+      state.endlessStoredSegments = Math.min(
+        ENDLESS_STORED_MAX,
+        state.endlessStoredSegments + 3
+      );
+      toast('储能食物', `备用身体 ${state.endlessStoredSegments}/${ENDLESS_STORED_MAX}`);
+    }
+  }
+
   function step() {
     const d = state.dir;
     const h = state.cells[0];
@@ -5730,6 +6540,7 @@
       return;
     }
 
+    const lengthBefore = state.cells.length;
     state.cells.unshift({ i: ni, j: nj });
     triggerThinIceAt(ni, nj);
     if (state.over) return;
@@ -5737,14 +6548,19 @@
     const pi = state.pellets.findIndex((p) => p.i === ni && p.j === nj);
     if (pi >= 0) {
       const pellet = state.pellets.splice(pi, 1)[0];
-      state.score += 10;
-      state.eaten += 1;
-      state.prevTail = null; // 生长：尾巴不动
-      if (pellet.energy) {
-        growBy(2);
-        toast('能量豆', '体长 +3');
+      if (state.mode === 'endless') {
+        applyEndlessFood(pellet, lengthBefore);
+        if (!state.over && state.pellets.length < ENDLESS_FOOD_TARGET) spawnPellet();
+      } else {
+        state.score += 10;
+        state.eaten += 1;
+        state.prevTail = null;
+        if (pellet.type === 'energy') {
+          growBy(2);
+          toast('能量豆', '体长 +3');
+        }
+        spawnPellet();
       }
-      spawnPellet();
       updateHud();
     } else if (state.spawnEmerging && state.spawnPending > 0) {
       // 蛇身逐节从底部传送门钻出，暂不收尾
@@ -5842,8 +6658,8 @@
   function choosePurpleTeleportExit(entry, dir, length) {
     let fallback = null;
     for (let tries = 0; tries < 240; tries++) {
-      const i = 2 + randInt(N - 4);
-      const j = 2 + randInt(N - 4);
+      const i = 2 + randInt(Math.max(1, BOARD_W - 4));
+      const j = 2 + randInt(Math.max(1, BOARD_H - 4));
       if (i === entry.i && j === entry.j) continue;
       if (isObstacle(i, j)) continue;
       if (state.cells.some((cell) => cell.i === i && cell.j === j)) continue;
@@ -5860,7 +6676,7 @@
     if (state.over || state.paused || state.teleportCooldown > 0) return false;
     if (activeSkillId('q') !== 'purple') return false;
     if (state.spawnEmerging && !state.teleportEmerging) return false;
-    if (state.cells.length <= TELEPORT_SKILL_COST + 1) {
+    if (!canSpendBody(TELEPORT_SKILL_COST, 2)) {
       toast('紫核传送无法启动', `至少需要 ${TELEPORT_SKILL_COST + 2} 格身体`);
       return false;
     }
@@ -5884,8 +6700,7 @@
       return false;
     }
 
-    for (let k = 0; k < TELEPORT_SKILL_COST; k++) state.cells.pop();
-    state.prevTail = null;
+    if (!spendBody(TELEPORT_SKILL_COST, 2)) return false;
     state.cells = [{ i: exit.i, j: exit.j }];
     state.progress = 0;
     state.spawnEmerging = true;
@@ -5915,13 +6730,12 @@
   function activateFrostBreath() {
     if (state.over || state.paused || state.frostCooldown > 0) return;
     if (activeSkillId('e') !== 'ice') return;
-    if (state.cells.length <= FROST_SKILL_COST + 1) {
+    if (!canSpendBody(FROST_SKILL_COST, 2)) {
       toast('冰核吐息无法启动', `至少需要 ${FROST_SKILL_COST + 2} 格身体`);
       return;
     }
 
-    for (let k = 0; k < FROST_SKILL_COST; k++) state.cells.pop();
-    state.prevTail = null;
+    if (!spendBody(FROST_SKILL_COST, 2)) return;
     state.frostCooldown = FROST_SKILL_COOLDOWN;
     state.frostEffectTimer = 0.62;
 
@@ -5995,10 +6809,9 @@
     }
     const isFire = eSkill === 'red';
     const bodyCost = isFire ? FIRE_BULLET_COST : 1;
-    if (state.cells.length <= bodyCost + 1) return;
+    if (!canSpendBody(bodyCost, 2)) return;
     state.shootCd = SHOOT_COOLDOWN * state.shootCdMul;
-    for (let k = 0; k < bodyCost; k++) state.cells.pop();
-    state.prevTail = null;
+    if (!spendBody(bodyCost, 2)) return;
     const from = headPosition();
     const d = state.dir;
     const mesh = isFire
@@ -6036,12 +6849,11 @@
       return;
     }
     if (state.shieldTimer > 0 || state.shieldCooldown > 0) return;
-    if (state.cells.length <= 2) {
+    if (!canSpendBody(1, 2)) {
       toast('无法启动金核壁垒', '至少需要 3 格身体');
       return;
     }
-    state.prevTail = null;
-    state.cells.pop();
+    if (!spendBody(1, 2)) return;
     state.shieldTimer = SHIELD_DURATION;
     state.shieldCooldown = SHIELD_COOLDOWN;
     updateHud();
@@ -6085,7 +6897,11 @@
     if (document.body.classList.contains('settings-open')) return;
     const k = e.key.toLowerCase();
     if (k === ' ' || k === 'spacebar') { e.preventDefault(); shoot(); return; }
-    if (k === 'r') { resetGame(state.level); return; }
+    if (k === 'r') {
+      resetGame(state.mode === 'endless' ? 0 : state.level, state.mode);
+      state.paused = false;
+      return;
+    }
     if (k === 'f') {
       viewMode = viewMode === 'full' ? 'follow' : 'full';
       el.mode.textContent = viewMode === 'full' ? '视角：全图（F 切换）' : '视角：跟随（F 切换）';
@@ -6131,7 +6947,8 @@
   // ---------- 更新 ----------
   function updateSnake(dt) {
     const slowMul = state.slowTimer > 0 ? 0.55 : 1;
-    const speedMul = state.speedBoostTimer > 0 ? SPEED_BOOST_MULT : 1;
+    const speedMul = (state.speedBoostTimer > 0 ? SPEED_BOOST_MULT : 1) *
+      (state.mode === 'endless' ? 1 + state.endlessRush : 1);
     state.progress += (dt / STEP) * slowMul * speedMul;
     let guard = 0;
     while (state.progress >= 1 && !state.over && guard++ < 4) {
@@ -6307,10 +7124,17 @@
       const p = state.pellets[k];
       if (!p) { mesh.visible = false; continue; }
       mesh.visible = true;
-      mesh.material = p.energy ? energyPelletMat : pelletMat;
-      mesh.scale.setScalar(p.energy ? 1.25 + Math.sin(state.time * 4 + p.phase) * 0.08 : 1);
+      mesh.material = pelletMaterial(p.type);
+      const special = p.type && p.type !== 'normal';
+      const energy = p.type === 'energy';
+      const baseScale = p.type === 'red'
+        ? 1.42
+        : (p.type === 'purple' ? 1.3 : (energy ? 1.25 : (special ? 1.18 : 1)));
+      const scale = baseScale + Math.sin(state.time * (p.type === 'red' ? 9 : 5) + p.phase) *
+        (p.type === 'red' ? 0.16 : 0.08);
+      mesh.scale.setScalar(scale);
       mesh.position.set(cellX(p.i), 0.28 + Math.sin(state.time * 3 + p.phase) * 0.07, cellZ(p.j));
-      mesh.rotation.y += 0.02;
+      mesh.rotation.y += p.type === 'red' ? 0.11 : (special ? 0.045 : 0.02);
     }
   }
 
@@ -6322,9 +7146,9 @@
     const angles = [0, Math.PI / 4, -Math.PI / 4, Math.PI / 2, -Math.PI / 2];
     for (const off of angles) {
       const a = base + off;
-      const tx = Math.max(-HALF + 0.5, Math.min(HALF - 0.5, e.x + Math.cos(a) * stats.jumpDistance));
-      const tz = Math.max(-HALF + 0.5, Math.min(HALF - 0.5, e.z + Math.sin(a) * stats.jumpDistance));
-      if (!isObstacle(Math.round(tx + HALF), Math.round(tz + HALF))) {
+      const tx = Math.max(-HALF_X + 0.5, Math.min(HALF_X - 0.5, e.x + Math.cos(a) * stats.jumpDistance));
+      const tz = Math.max(-HALF_Z + 0.5, Math.min(HALF_Z - 0.5, e.z + Math.sin(a) * stats.jumpDistance));
+      if (!isObstacle(worldToI(tx), worldToJ(tz))) {
         return { x: tx, z: tz };
       }
     }
@@ -6340,8 +7164,8 @@
       const ease = t * t * (3 - 2 * t);
       e.x = e.jumpFrom.x + (e.jumpTo.x - e.jumpFrom.x) * ease;
       e.z = e.jumpFrom.z + (e.jumpTo.z - e.jumpFrom.z) * ease;
-      e.i = Math.round(e.x + HALF);
-      e.j = Math.round(e.z + HALF);
+      e.i = worldToI(e.x);
+      e.j = worldToJ(e.z);
       mesh.position.set(e.x, 0.5 + Math.sin(Math.PI * t) * 1.15, e.z);
       mesh.scale.setScalar(1 + Math.sin(Math.PI * t) * 0.18);
       if (t >= 1) {
@@ -6401,16 +7225,16 @@
     const speed = stats.speed * enemySpeedFactor(e);
     let nx = e.x + (dx / len) * speed * dt;
     let nz = e.z + (dz / len) * speed * dt;
-    const ci = Math.round(nx + HALF);
-    const cj = Math.round(nz + HALF);
+    const ci = worldToI(nx);
+    const cj = worldToJ(nz);
     if (!inBounds(ci, cj) || isObstacle(ci, cj)) {
       nx = e.x;
       nz = e.z;
     }
     e.x = nx;
     e.z = nz;
-    e.i = Math.round(nx + HALF);
-    e.j = Math.round(nz + HALF);
+    e.i = worldToI(nx);
+    e.j = worldToJ(nz);
     mesh.visible = true;
     mesh.position.set(nx, 0.58 + Math.sin(state.time * 2.4 + e.bob) * 0.11, nz);
     mesh.rotation.z = Math.sin(state.time * 2 + e.bob) * 0.12;
@@ -6445,16 +7269,16 @@
     const speed = stats.speed * enemySpeedFactor(e);
     let nx = e.x + mx * speed * dt;
     let nz = e.z + mz * speed * dt;
-    const ci = Math.round(nx + HALF);
-    const cj = Math.round(nz + HALF);
+    const ci = worldToI(nx);
+    const cj = worldToJ(nz);
     if (!inBounds(ci, cj) || isObstacle(ci, cj)) {
       nx = e.x - mx * speed * dt;
       nz = e.z - mz * speed * dt;
     }
-    e.x = Math.max(-HALF + 0.4, Math.min(HALF - 0.4, nx));
-    e.z = Math.max(-HALF + 0.4, Math.min(HALF - 0.4, nz));
-    e.i = Math.round(e.x + HALF);
-    e.j = Math.round(e.z + HALF);
+    e.x = Math.max(-HALF_X + 0.4, Math.min(HALF_X - 0.4, nx));
+    e.z = Math.max(-HALF_Z + 0.4, Math.min(HALF_Z - 0.4, nz));
+    e.i = worldToI(e.x);
+    e.j = worldToJ(e.z);
     e.stormPhase += dt * 1.4;
     mesh.position.set(e.x, 0.58 + Math.sin(state.time * 4.8 + e.bob) * 0.1, e.z);
     mesh.rotation.z = Math.sin(state.time * 3.2 + e.bob) * 0.12;
@@ -6490,16 +7314,16 @@
       const speed = stats.speed * enemySpeedFactor(e);
       let nx = e.x + (mx / ml) * speed * dt;
       let nz = e.z + (mz / ml) * speed * dt;
-      const ci = Math.round(nx + HALF);
-      const cj = Math.round(nz + HALF);
+      const ci = worldToI(nx);
+      const cj = worldToJ(nz);
       if (!inBounds(ci, cj) || isObstacle(ci, cj)) {
         nx = e.x - (mz / ml) * speed * dt;
         nz = e.z + (mx / ml) * speed * dt;
       }
-      e.x = Math.max(-HALF + 0.45, Math.min(HALF - 0.45, nx));
-      e.z = Math.max(-HALF + 0.45, Math.min(HALF - 0.45, nz));
-      e.i = Math.round(e.x + HALF);
-      e.j = Math.round(e.z + HALF);
+      e.x = Math.max(-HALF_X + 0.45, Math.min(HALF_X - 0.45, nx));
+      e.z = Math.max(-HALF_Z + 0.45, Math.min(HALF_Z - 0.45, nz));
+      e.i = worldToI(e.x);
+      e.j = worldToJ(e.z);
       mesh.material.color.setHex(0xffffff);
       mesh.position.set(e.x, 0.58 + Math.sin(state.time * 3.4 + e.bob) * 0.09, e.z);
       mesh.rotation.z = Math.sin(state.time * 2.2 + e.bob) * 0.07;
@@ -6545,8 +7369,8 @@
       const target = e.stormDiveTarget || hp;
       e.x = from.x + (target.x - from.x) * eased;
       e.z = from.z + (target.z - from.z) * eased;
-      e.i = Math.round(e.x + HALF);
-      e.j = Math.round(e.z + HALF);
+      e.i = worldToI(e.x);
+      e.j = worldToJ(e.z);
       mesh.material.color.setHex(0xd8f7ff);
       mesh.position.set(e.x, 0.62 + Math.sin(Math.PI * progress) * 1.15, e.z);
       mesh.rotation.z = Math.atan2(-(target.z - from.z), target.x - from.x) - Math.PI / 2;
@@ -6593,16 +7417,16 @@
       (e.cool > 0 ? stats.retreatSpeedMul : 1);
     let nx = e.x + (dx / len) * speed * dt;
     let nz = e.z + (dz / len) * speed * dt;
-    const ci = Math.round(nx + HALF);
-    const cj = Math.round(nz + HALF);
+    const ci = worldToI(nx);
+    const cj = worldToJ(nz);
     if (!inBounds(ci, cj) || isObstacle(ci, cj)) {
       nx = e.x - (dz / len) * speed * dt;
       nz = e.z + (dx / len) * speed * dt;
     }
-    e.x = Math.max(-HALF + 0.45, Math.min(HALF - 0.45, nx));
-    e.z = Math.max(-HALF + 0.45, Math.min(HALF - 0.45, nz));
-    e.i = Math.round(e.x + HALF);
-    e.j = Math.round(e.z + HALF);
+    e.x = Math.max(-HALF_X + 0.45, Math.min(HALF_X - 0.45, nx));
+    e.z = Math.max(-HALF_Z + 0.45, Math.min(HALF_Z - 0.45, nz));
+    e.i = worldToI(e.x);
+    e.j = worldToJ(e.z);
     mesh.material.color.setHex(0xffffff);
     mesh.position.set(e.x, 0.58 + Math.sin(state.time * 4.2 + e.bob) * 0.06, e.z);
     mesh.rotation.z = Math.sin(state.time * 2.8 + e.bob) * 0.05;
@@ -6649,9 +7473,9 @@
     for (let tries = 0; tries < 8; tries++) {
       const angle = Math.random() * Math.PI * 2;
       const distance = 1.1 + Math.random() * 1.2;
-      x = Math.max(-HALF + 0.6, Math.min(HALF - 0.6, e.x + Math.cos(angle) * distance));
-      z = Math.max(-HALF + 0.6, Math.min(HALF - 0.6, e.z + Math.sin(angle) * distance));
-      if (!isObstacle(Math.round(x + HALF), Math.round(z + HALF))) break;
+      x = Math.max(-HALF_X + 0.6, Math.min(HALF_X - 0.6, e.x + Math.cos(angle) * distance));
+      z = Math.max(-HALF_Z + 0.6, Math.min(HALF_Z - 0.6, e.z + Math.sin(angle) * distance));
+      if (!isObstacle(worldToI(x), worldToJ(z))) break;
     }
     mesh.position.set(x, 0.34, z);
     mesh.rotation.z = 0;
@@ -6778,14 +7602,14 @@
       const distance = Math.hypot(dx, dz) || 1;
       let nx = spore.x + (dx / distance) * spore.speed * dt;
       let nz = spore.z + (dz / distance) * spore.speed * dt;
-      const ci = Math.round(nx + HALF);
-      const cj = Math.round(nz + HALF);
+      const ci = worldToI(nx);
+      const cj = worldToJ(nz);
       if (!inBounds(ci, cj) || isObstacle(ci, cj)) {
         nx = spore.x - (dz / distance) * spore.speed * dt;
         nz = spore.z + (dx / distance) * spore.speed * dt;
       }
-      spore.x = Math.max(-HALF + 0.3, Math.min(HALF - 0.3, nx));
-      spore.z = Math.max(-HALF + 0.3, Math.min(HALF - 0.3, nz));
+      spore.x = Math.max(-HALF_X + 0.3, Math.min(HALF_X - 0.3, nx));
+      spore.z = Math.max(-HALF_Z + 0.3, Math.min(HALF_Z - 0.3, nz));
       spore.mesh.position.set(
         spore.x,
         0.34 + Math.sin(state.time * 5.2 + spore.phase) * 0.035,
@@ -6992,7 +7816,11 @@
   }
 
   function enemySpeedFactor(e) {
-    return e.slowTimer > 0 ? FROST_SKILL_SLOW_MULT : 1;
+    const frost = e.slowTimer > 0 ? FROST_SKILL_SLOW_MULT : 1;
+    const endless = state.mode === 'endless'
+      ? 1 + Math.min(0.35, state.endlessRunTime / 600 * 0.35)
+      : 1;
+    return frost * endless;
   }
 
   function damageEnemy(enemy, amount) {
@@ -7013,6 +7841,12 @@
   }
 
   function updateEnemies(dt) {
+    if (state.mode === 'endless' && state.endlessFreezeTimer > 0) {
+      for (let index = 0; index < state.enemies.length; index++) {
+        if (enemyPool[index]) enemyPool[index].visible = Boolean(state.enemies[index]?.alive);
+      }
+      return;
+    }
     const hp = headPosition(_tmpA).clone();
     const spawnLocked = state.spawnGrace > 0;
     let splitCount = 0;
@@ -7137,14 +7971,14 @@
       let nx = e.x + (dx / len) * speed * dt;
       let nz = e.z + (dz / len) * speed * dt;
 
-      const ci = Math.round(nx + HALF);
-      const cj = Math.round(nz + HALF);
+      const ci = worldToI(nx);
+      const cj = worldToJ(nz);
       if (!inBounds(ci, cj) || isObstacle(ci, cj)) {
         nx = e.x + (-dz / len) * speed * dt;
         nz = e.z + (dx / len) * speed * dt;
       }
       e.x = nx; e.z = nz;
-      e.i = Math.round(nx + HALF); e.j = Math.round(nz + HALF);
+      e.i = worldToI(nx); e.j = worldToJ(nz);
       if (e.type === 'anubis') absorbPelletsNearAnubis(e);
 
       if (e.type === 'obsidianBeetle') {
@@ -7191,7 +8025,14 @@
               const spread = stats.projectileSpread || 0.16;
               for (let shot = 0; shot < projectileCount; shot++) {
                 const a = base + (shot - (projectileCount - 1) / 2) * spread;
-                spawnPod(nx, nz, nx + Math.cos(a) * dist, nz + Math.sin(a) * dist, 0.75);
+                spawnPod(
+                  nx,
+                  nz,
+                  nx + Math.cos(a) * dist,
+                  nz + Math.sin(a) * dist,
+                  0.75,
+                  e.type === 'anubis'
+                );
               }
             }
           }
@@ -7206,8 +8047,8 @@
 
   function randomColossusLanding(excludeX, excludeZ) {
     for (let tries = 0; tries < 80; tries++) {
-      const i = 7 + randInt(N - 14);
-      const j = 7 + randInt(N - 14);
+      const i = 7 + randInt(Math.max(1, BOARD_W - 14));
+      const j = 7 + randInt(Math.max(1, BOARD_H - 14));
       let blocked = false;
       for (let di = -6; di <= 6 && !blocked; di++) {
         for (let dj = -6; dj <= 6; dj++) {
@@ -7279,8 +8120,8 @@
     const mesh = colossusPoolPool.find((m) => !m.visible);
     if (!mesh) return;
     const margin = COLOSSUS_POOL_SIZE / 2;
-    x = Math.max(-HALF + margin, Math.min(HALF - margin, x));
-    z = Math.max(-HALF + margin, Math.min(HALF - margin, z));
+    x = Math.max(-HALF_X + margin, Math.min(HALF_X - margin, x));
+    z = Math.max(-HALF_Z + margin, Math.min(HALF_Z - margin, z));
     mesh.visible = true;
     mesh.material.opacity = 0.92;
     mesh.position.set(x, 0.11, z);
@@ -7323,8 +8164,8 @@
 
       const leadX = b.x + (b.vx > 0 ? COLOSSUS_FIREBALL_WALL_RADIUS : (b.vx < 0 ? -COLOSSUS_FIREBALL_WALL_RADIUS : 0));
       const leadZ = b.z + (b.vz > 0 ? COLOSSUS_FIREBALL_WALL_RADIUS : (b.vz < 0 ? -COLOSSUS_FIREBALL_WALL_RADIUS : 0));
-      const ci = Math.round(leadX + HALF);
-      const cj = Math.round(leadZ + HALF);
+      const ci = worldToI(leadX);
+      const cj = worldToJ(leadZ);
       const hitWall = !inBounds(ci, cj) || isObstacle(ci, cj);
       if (hitWall) {
         spawnColossusLavaPool(b.x, b.z);
@@ -7406,17 +8247,18 @@
 
   function spawnMirrorPillars() {
     if (state.mirrorPillars.some((pillar) => pillar.alive)) return;
+    const centerI = state.mode === 'endless' ? Math.floor(HALF_X) : BOSS_CELL.i;
     const anchors = [
-      { i: BOSS_CELL.i, j: 10, direction: -1 },
-      { i: BOSS_CELL.i, j: 30, direction: 1 },
+      { i: centerI, j: 10, direction: -1 },
+      { i: centerI, j: 30, direction: 1 },
     ];
     for (let n = 0; n < anchors.length; n++) {
       let anchor = null;
       for (let offset = 0; offset <= 4; offset++) {
         const j = anchors[n].j + (anchors[n].direction < 0 ? -offset : offset);
-        const cells = [{ i: BOSS_CELL.i, j }, { i: BOSS_CELL.i, j: j + 1 }, { i: BOSS_CELL.i, j: j + 2 }];
+        const cells = [{ i: centerI, j }, { i: centerI, j: j + 1 }, { i: centerI, j: j + 2 }];
         if (cells.every((cell) => inBounds(cell.i, cell.j) && !isObstacle(cell.i, cell.j))) {
-          anchor = { i: BOSS_CELL.i, j, cells };
+          anchor = { i: centerI, j, cells };
           break;
         }
       }
@@ -7434,6 +8276,9 @@
   }
 
   function dragonLaserSegments(b) {
+    const activeRange = state.mode === 'endless'
+      ? Math.hypot(HALF_X, HALF_Z) + 2
+      : DRAGON_LASER_RANGE;
     const baseAngle = b.laserAngleOffset || 0;
     const directions = [
       baseAngle,
@@ -7445,7 +8290,7 @@
     for (const angle of directions) {
       const dirX = Math.cos(angle);
       const dirZ = Math.sin(angle);
-      let length = DRAGON_LASER_RANGE;
+      let length = activeRange;
       let hitPillar = null;
       for (const pillar of state.mirrorPillars) {
         if (!pillar.alive) continue;
@@ -7510,13 +8355,16 @@
   function spawnFrostScars(b) {
     const dirX = Math.cos(b.breathAngle);
     const dirZ = Math.sin(b.breathAngle);
-    for (let i = 0; i < N; i++) {
-      for (let j = 0; j < N; j++) {
+    for (let i = 0; i < BOARD_W; i++) {
+      for (let j = 0; j < BOARD_H; j++) {
         if (isObstacle(i, j)) continue;
         const dx = cellX(i) - b.x;
         const dz = cellZ(j) - b.z;
         const distance = Math.hypot(dx, dz);
-        if (distance < 2.2 || distance > DRAGON_BREATH_RANGE) continue;
+        const breathRange = state.mode === 'endless'
+          ? Math.hypot(HALF_X, HALF_Z) + 2
+          : DRAGON_BREATH_RANGE;
+        if (distance < 2.2 || distance > breathRange) continue;
         const dot = (dx * dirX + dz * dirZ) / distance;
         const angle = Math.acos(Math.max(-1, Math.min(1, dot)));
         const cellMargin = Math.atan2(0.72, Math.max(1, distance));
@@ -7641,7 +8489,10 @@
       const dx = cellX(cell.i) - b.x;
       const dz = cellZ(cell.j) - b.z;
       const distance = Math.hypot(dx, dz);
-      if (distance < 0.001 || distance > DRAGON_BREATH_RANGE) continue;
+      const breathRange = state.mode === 'endless'
+        ? Math.hypot(HALF_X, HALF_Z) + 2
+        : DRAGON_BREATH_RANGE;
+      if (distance < 0.001 || distance > breathRange) continue;
       const dot = (dx * dirX + dz * dirZ) / distance;
       if (Math.acos(Math.max(-1, Math.min(1, dot))) <= DRAGON_BREATH_HALF_ANGLE) return true;
     }
@@ -7653,8 +8504,10 @@
     const dx = hp.x - b.x;
     const dz = hp.z - b.z;
     const targetAngle = Math.atan2(dz, dx);
-    b.x = cellX(BOSS_CELL.i);
-    b.z = cellZ(BOSS_CELL.j);
+    const centerI = state.mode === 'endless' ? Math.floor(HALF_X) : BOSS_CELL.i;
+    const centerJ = state.mode === 'endless' ? Math.floor(HALF_Z) : BOSS_CELL.j;
+    b.x = cellX(centerI);
+    b.z = cellZ(centerJ);
     bossMesh.position.set(b.x, 0, b.z);
     bossMesh.scale.setScalar(baseScale + Math.sin(state.time * 2.1) * 0.03);
     if (!b.mirrorsSpawned && b.hp <= b.max * DRAGON_MIRROR_HP_RATIO) {
@@ -7691,6 +8544,10 @@
       const dirZ = Math.sin(b.breathAngle);
       bossBreathRig.position.set(b.x + dirX * 1.45, 0, b.z + dirZ * 1.45);
       bossBreathRig.rotation.y = Math.atan2(-dirZ, dirX);
+      const breathScale = state.mode === 'endless'
+        ? (Math.hypot(HALF_X, HALF_Z) + 2) / DRAGON_BREATH_RANGE
+        : 1;
+      bossBreathRig.scale.setScalar(breathScale);
       bossBreathRig.visible = true;
       bossBreathMat.opacity = Math.min(0.42, 0.18 + b.dragonAttackElapsed / DRAGON_BREATH_TELEGRAPH * 0.24);
       if (b.dragonAttackElapsed >= DRAGON_BREATH_TELEGRAPH) {
@@ -7706,6 +8563,10 @@
       const dirZ = Math.sin(b.breathAngle);
       bossBreathRig.position.set(b.x + dirX * 1.45, 0, b.z + dirZ * 1.45);
       bossBreathRig.rotation.y = Math.atan2(-dirZ, dirX);
+      const breathScale = state.mode === 'endless'
+        ? (Math.hypot(HALF_X, HALF_Z) + 2) / DRAGON_BREATH_RANGE
+        : 1;
+      bossBreathRig.scale.setScalar(breathScale);
       bossBreathRig.visible = true;
       bossBreathMat.opacity = 0.84 + Math.sin(state.time * 19) * 0.1;
       if (!b.breathHit && bodyTouchesDragonBreath(b)) {
@@ -7785,7 +8646,12 @@
   }
 
   function updateMagmaColossus(b, dt) {
-    if (b.jumpState !== 'airborne' && bodyDistanceSq(b.x, b.z) < COLOSSUS_CRUSH_RADIUS * COLOSSUS_CRUSH_RADIUS) {
+    if (
+      state.spawnGrace <= 0 &&
+      state.invuln <= 0 &&
+      b.jumpState !== 'airborne' &&
+      bodyDistanceSq(b.x, b.z) < COLOSSUS_CRUSH_RADIUS * COLOSSUS_CRUSH_RADIUS
+    ) {
       gameOver('被熔岩巨像踩碎');
       return;
     }
@@ -7843,7 +8709,11 @@
         colossusImpactRing.scale.setScalar(0.7);
         colossusImpactRing.material.opacity = 0.85;
         fireColossusLandingRings(b);
-        if (bodyDistanceSq(b.x, b.z) < COLOSSUS_CRUSH_RADIUS * COLOSSUS_CRUSH_RADIUS) {
+        if (
+          state.spawnGrace <= 0 &&
+          state.invuln <= 0 &&
+          bodyDistanceSq(b.x, b.z) < COLOSSUS_CRUSH_RADIUS * COLOSSUS_CRUSH_RADIUS
+        ) {
           gameOver('被熔岩巨像砸中');
         }
       }
@@ -7880,6 +8750,8 @@
   function updateBoss(dt) {
     const b = state.boss;
     if (!b || !b.alive) return;
+    if (state.mode === 'endless' && state.endlessFreezeTimer > 0) return;
+    if (state.mode === 'endless') dt *= b.endlessSpeedScale || 1;
     if (b.slowTimer > 0) {
       b.slowTimer = Math.max(0, b.slowTimer - dt);
       dt *= FROST_SKILL_SLOW_MULT;
@@ -7923,8 +8795,8 @@
     const moveSpeed = BOSS_SPEED * (b.kind === 'pharaoh' ? PHARAOH_SPEED_MULTIPLIER : 1);
     b.x += (dx / len) * moveSpeed * dt;
     b.z += (dz / len) * moveSpeed * dt;
-    b.x = Math.max(-HALF + 2, Math.min(HALF - 2, b.x));
-    b.z = Math.max(-HALF + 2, Math.min(HALF - 2, b.z));
+    b.x = Math.max(-HALF_X + 2, Math.min(HALF_X - 2, b.x));
+    b.z = Math.max(-HALF_Z + 2, Math.min(HALF_Z - 2, b.z));
     if (b.kind === 'rootcoil') updateRootcoilSummon(b, dt);
     if (b.kind === 'pharaoh') {
       updatePharaohShield(b, dt);
@@ -8010,15 +8882,15 @@
 
   function chooseAbyssTeleportTarget() {
     for (let tries = 0; tries < 100; tries++) {
-      const i = 2 + randInt(N - 4);
-      const j = 2 + randInt(N - 4);
+      const i = 2 + randInt(Math.max(1, BOARD_W - 4));
+      const j = 2 + randInt(Math.max(1, BOARD_H - 4));
       if (isObstacle(i, j)) continue;
       if (state.cells.some((cell) => cell.i === i && cell.j === j)) continue;
       return { i, j };
     }
     return {
-      i: BOSS_CELL.i,
-      j: BOSS_CELL.j,
+      i: state.mode === 'endless' ? Math.floor(BOARD_W / 2) : BOSS_CELL.i,
+      j: state.mode === 'endless' ? Math.floor(BOARD_H / 2) : BOSS_CELL.j,
     };
   }
 
@@ -8031,8 +8903,8 @@
     b.abyssThrustCooldown = ABYSS_LORD_THRUST_INTERVAL;
     b.abyssThrustFrom = { x: b.x, z: b.z };
     b.abyssThrustTo = {
-      x: Math.max(-HALF + 1, Math.min(HALF - 1, hp.x)),
-      z: Math.max(-HALF + 1, Math.min(HALF - 1, hp.z)),
+      x: Math.max(-HALF_X + 1, Math.min(HALF_X - 1, hp.x)),
+      z: Math.max(-HALF_Z + 1, Math.min(HALF_Z - 1, hp.z)),
     };
     b.abyssThrustHit = false;
     b.abyssForceThrust = false;
@@ -8069,8 +8941,8 @@
   function spawnAbyssAfterimage(x, z) {
     const mesh = abyssAfterimagePool.find((item) => !item.visible);
     if (!mesh) return;
-    x = Math.max(-HALF + 0.5, Math.min(HALF - 0.5, x));
-    z = Math.max(-HALF + 0.5, Math.min(HALF - 0.5, z));
+    x = Math.max(-HALF_X + 0.5, Math.min(HALF_X - 0.5, x));
+    z = Math.max(-HALF_Z + 0.5, Math.min(HALF_Z - 0.5, z));
     mesh.visible = true;
     mesh.position.set(x, 0.13, z);
     mesh.scale.setScalar(1);
@@ -8106,7 +8978,7 @@
       );
       bullet.mesh.scale.setScalar(1 + Math.sin(state.time * 18 + bullet.phase) * 0.025);
 
-      let dead = !inBounds(Math.round(bullet.x + HALF), Math.round(bullet.z + HALF));
+      let dead = !inBounds(worldToI(bullet.x), worldToJ(bullet.z));
       if (!dead && bodyDistanceSq(bullet.x, bullet.z) <
         ABYSS_LORD_BULLET_HIT_RADIUS * ABYSS_LORD_BULLET_HIT_RADIUS) {
         damage(ABYSS_LORD_BULLET_DAMAGE, 'projectile');
@@ -8288,8 +9160,8 @@
   function spawnBlackRune(i, j, delay = BLACK_RUNE_WARNING, color = 0xff2f2c) {
     const mesh = blackRunePool.find((item) => !item.visible);
     if (!mesh) return;
-    i = Math.max(0, Math.min(N - 2, Math.round(i)));
-    j = Math.max(0, Math.min(N - 2, Math.round(j)));
+    i = Math.max(0, Math.min(BOARD_W - 2, Math.round(i)));
+    j = Math.max(0, Math.min(BOARD_H - 2, Math.round(j)));
     mesh.material.color.setHex(color);
     mesh.material.opacity = 0.2;
     mesh.position.set(cellX(i + 0.5), 0.14, cellZ(j + 0.5));
@@ -8339,17 +9211,21 @@
 
   function chooseBlackCurseRuneCenters() {
     const minCenter = BLACK_CURSE_RUNE_SIZE / 2;
-    const maxCenter = N - 1 - minCenter;
-    const head = state.cells[0] || BOSS_CELL;
-    const firstI = Math.max(minCenter, Math.min(maxCenter, head.i));
-    const firstJ = Math.max(minCenter, Math.min(maxCenter, head.j));
+    const maxCenterI = BOARD_W - 1 - minCenter;
+    const maxCenterJ = BOARD_H - 1 - minCenter;
+    const head = state.cells[0] || {
+      i: Math.floor(HALF_X),
+      j: Math.floor(HALF_Z),
+    };
+    const firstI = Math.max(minCenter, Math.min(maxCenterI, head.i));
+    const firstJ = Math.max(minCenter, Math.min(maxCenterJ, head.j));
     const centers = [{ x: cellX(firstI), z: cellZ(firstJ) }];
 
     while (centers.length < 3) {
       let chosen = null;
       for (let tries = 0; tries < 80; tries++) {
-        const i = minCenter + randInt(N - BLACK_CURSE_RUNE_SIZE);
-        const j = minCenter + randInt(N - BLACK_CURSE_RUNE_SIZE);
+        const i = minCenter + randInt(Math.max(1, BOARD_W - BLACK_CURSE_RUNE_SIZE));
+        const j = minCenter + randInt(Math.max(1, BOARD_H - BLACK_CURSE_RUNE_SIZE));
         const candidate = { x: cellX(i), z: cellZ(j) };
         if (centers.every((center) => (
           Math.hypot(center.x - candidate.x, center.z - candidate.z) >=
@@ -8360,8 +9236,8 @@
         }
       }
       centers.push(chosen || {
-        x: cellX(minCenter + randInt(N - BLACK_CURSE_RUNE_SIZE)),
-        z: cellZ(minCenter + randInt(N - BLACK_CURSE_RUNE_SIZE)),
+        x: cellX(minCenter + randInt(Math.max(1, BOARD_W - BLACK_CURSE_RUNE_SIZE))),
+        z: cellZ(minCenter + randInt(Math.max(1, BOARD_H - BLACK_CURSE_RUNE_SIZE))),
       });
     }
     return centers;
@@ -8398,7 +9274,7 @@
     for (let k = 0; k < BLACK_CURSE_BULLET_COUNT; k++) {
       const mesh = blackCurseBulletPool.find((item) => !item.visible);
       if (!mesh) break;
-      const x = -HALF + 1 + (k / (BLACK_CURSE_BULLET_COUNT - 1)) * (N - 2) +
+      const x = -HALF_X + 1 + (k / (BLACK_CURSE_BULLET_COUNT - 1)) * (BOARD_W - 2) +
         (Math.random() - 0.5) * 0.45;
       const z = b.z + 1.9 + Math.random() * 0.55;
       const jitter = (Math.random() - 0.5) * 0.14;
@@ -8460,8 +9336,8 @@
   function spawnBlackPool(i, j, life = 4.2) {
     const mesh = blackPoolPool.find((item) => !item.visible);
     if (!mesh) return;
-    i = Math.max(0, Math.min(N - 2, Math.round(i)));
-    j = Math.max(0, Math.min(N - 2, Math.round(j)));
+    i = Math.max(0, Math.min(BOARD_W - 2, Math.round(i)));
+    j = Math.max(0, Math.min(BOARD_H - 2, Math.round(j)));
     mesh.position.set(cellX(i + 0.5), 0.1, cellZ(j + 0.5));
     mesh.material.opacity = 0;
     mesh.scale.setScalar(0.7);
@@ -8656,8 +9532,8 @@
       b.x -= (dx / distance) * speed * 0.42 * dt;
       b.z -= (dz / distance) * speed * 0.42 * dt;
     }
-    b.x = Math.max(-HALF + 2, Math.min(HALF - 2, b.x));
-    b.z = Math.max(-HALF + 2, Math.min(HALF - 2, b.z));
+    b.x = Math.max(-HALF_X + 2, Math.min(HALF_X - 2, b.x));
+    b.z = Math.max(-HALF_Z + 2, Math.min(HALF_Z - 2, b.z));
   }
 
   function blackBossContact(b, dt, radius = 3, damageAmount = 2) {
@@ -8670,7 +9546,10 @@
 
   function updateBlackCurseServant(b, dt, hp) {
     bossPlaneMat.opacity = 1;
-    b.x = cellX(BLACK_CURSE_BOSS_CELL.i);
+    const centerI = state.mode === 'endless'
+      ? Math.floor(BOARD_W / 2)
+      : BLACK_CURSE_BOSS_CELL.i;
+    b.x = cellX(centerI);
     b.z = cellZ(BLACK_CURSE_BOSS_CELL.j);
     bossMesh.position.set(b.x, 0, b.z);
     bossMesh.rotation.z = Math.sin(state.time * 1.8) * 0.028;
@@ -8752,8 +9631,8 @@
     b.bloodClawAngle = Math.atan2(dz, dx);
     b.bloodClawFrom = { x: b.x, z: b.z };
     b.bloodClawTo = {
-      x: Math.max(-HALF + 1.5, Math.min(HALF - 1.5, b.x + dirX * dashDistance)),
-      z: Math.max(-HALF + 1.5, Math.min(HALF - 1.5, b.z + dirZ * dashDistance)),
+      x: Math.max(-HALF_X + 1.5, Math.min(HALF_X - 1.5, b.x + dirX * dashDistance)),
+      z: Math.max(-HALF_Z + 1.5, Math.min(HALF_Z - 1.5, b.z + dirZ * dashDistance)),
     };
     toast('畸变血奴 · 裂肉三爪', '十二格内锁定蛇头 · 短距扑击后三连裂爪');
     return true;
@@ -8798,8 +9677,8 @@
   function spawnBloodSlavePool(x, z) {
     const mesh = bloodSlavePoolPool.find((item) => !item.visible);
     if (!mesh) return;
-    x = Math.max(-HALF + BLOOD_SLAVE_POOL_RADIUS, Math.min(HALF - BLOOD_SLAVE_POOL_RADIUS, x));
-    z = Math.max(-HALF + BLOOD_SLAVE_POOL_RADIUS, Math.min(HALF - BLOOD_SLAVE_POOL_RADIUS, z));
+    x = Math.max(-HALF_X + BLOOD_SLAVE_POOL_RADIUS, Math.min(HALF_X - BLOOD_SLAVE_POOL_RADIUS, x));
+    z = Math.max(-HALF_Z + BLOOD_SLAVE_POOL_RADIUS, Math.min(HALF_Z - BLOOD_SLAVE_POOL_RADIUS, z));
     mesh.position.set(x, 0.12, z);
     mesh.rotation.y = Math.random() * Math.PI * 2;
     mesh.scale.setScalar(0.88);
@@ -8825,7 +9704,8 @@
   }
 
   function chooseBloodSlavePoolCenters(b) {
-    const limit = HALF - BLOOD_SLAVE_POOL_RADIUS;
+    const limitX = HALF_X - BLOOD_SLAVE_POOL_RADIUS;
+    const limitZ = HALF_Z - BLOOD_SLAVE_POOL_RADIUS;
     const centers = [];
     const fallbackPoints = [
       [-14, -14], [14, -14], [-14, 14], [14, 14],
@@ -8837,8 +9717,8 @@
       let chosen = null;
       for (let tries = 0; tries < 200; tries++) {
         const candidate = {
-          x: (Math.random() * 2 - 1) * limit,
-          z: (Math.random() * 2 - 1) * limit,
+          x: (Math.random() * 2 - 1) * limitX,
+          z: (Math.random() * 2 - 1) * limitZ,
         };
         if (Math.hypot(candidate.x - b.x, candidate.z - b.z) <
           BLOOD_SLAVE_POOL_MIN_BOSS_DISTANCE) continue;
@@ -9075,7 +9955,10 @@
   }
 
   function chooseBlackMistCloneCell(used = []) {
-    const head = state.cells[0] || BOSS_CELL;
+    const head = state.cells[0] || {
+      i: Math.floor(HALF_X),
+      j: Math.floor(HALF_Z),
+    };
     for (let tries = 0; tries < 100; tries++) {
       const cell = randomFreeCell();
       if (Math.abs(cell.i - head.i) + Math.abs(cell.j - head.j) < 8) continue;
@@ -9156,7 +10039,7 @@
         clone.teleported = true;
         const target = chooseBlackMistCloneCell(
           state.blackMistClones.filter((other) => other !== clone)
-            .map((other) => ({ i: Math.round(other.x + HALF), j: Math.round(other.z + HALF) }))
+            .map((other) => ({ i: worldToI(other.x), j: worldToJ(other.z) }))
         );
         clone.x = cellX(target.i);
         clone.z = cellZ(target.j);
@@ -9351,9 +10234,10 @@
     blackWizardFieldWarningRing.visible = false;
     const mesh = blackWizardCurseFieldPool.find((item) => !item.visible);
     if (!mesh) return;
-    const limit = HALF - BLACK_WIZARD_CURSE_FIELD_SIZE / 2;
-    const x = Math.max(-limit, Math.min(limit, hp.x));
-    const z = Math.max(-limit, Math.min(limit, hp.z));
+    const limitX = HALF_X - BLACK_WIZARD_CURSE_FIELD_SIZE / 2;
+    const limitZ = HALF_Z - BLACK_WIZARD_CURSE_FIELD_SIZE / 2;
+    const x = Math.max(-limitX, Math.min(limitX, hp.x));
+    const z = Math.max(-limitZ, Math.min(limitZ, hp.z));
     mesh.position.set(x, 0.13, z);
     mesh.rotation.y = Math.random() * Math.PI * 2;
     mesh.scale.setScalar(1);
@@ -9457,10 +10341,10 @@
       arrow.z += arrow.vz * dt;
       arrow.mesh.position.set(arrow.x, 0.42, arrow.z);
       arrow.mesh.rotation.y = -arrow.angle;
-      const ci = Math.round(arrow.x + HALF);
-      const cj = Math.round(arrow.z + HALF);
-      let dead = arrow.life <= 0 || Math.abs(arrow.x) > HALF + 2 ||
-        Math.abs(arrow.z) > HALF + 2 || isObstacle(ci, cj);
+      const ci = worldToI(arrow.x);
+      const cj = worldToJ(arrow.z);
+      let dead = arrow.life <= 0 || Math.abs(arrow.x) > HALF_X + 2 ||
+        Math.abs(arrow.z) > HALF_Z + 2 || isObstacle(ci, cj);
       if (!dead) {
         const tailX = arrow.x - Math.cos(arrow.angle) * BLACK_WIZARD_ARROW_LENGTH;
         const tailZ = arrow.z - Math.sin(arrow.angle) * BLACK_WIZARD_ARROW_LENGTH;
@@ -9502,12 +10386,17 @@
     const kinds = ['black_curse_servant', 'blood_slave', 'black_mist_servant'];
     const kind = kinds.includes(forcedKind) ? forcedKind : kinds[randInt(kinds.length)];
     const skillName = BLACK_WIZARD_SUMMON_SKILL_NAMES[kind];
-    const head = state.cells[0] || BOSS_CELL;
+    const head = state.cells[0] || {
+      i: Math.floor(HALF_X),
+      j: Math.floor(HALF_Z),
+    };
+    const bossCenterI = state.mode === 'endless' ? Math.floor(HALF_X) : BOSS_CELL.i;
+    const bossCenterJ = state.mode === 'endless' ? Math.floor(HALF_Z) : BOSS_CELL.j;
     let cell = null;
     for (let tries = 0; tries < 100; tries++) {
       const candidate = randomFreeCell();
       if (Math.abs(candidate.i - head.i) + Math.abs(candidate.j - head.j) < 8) continue;
-      if (Math.abs(candidate.i - BOSS_CELL.i) + Math.abs(candidate.j - BOSS_CELL.j) < 5) continue;
+      if (Math.abs(candidate.i - bossCenterI) + Math.abs(candidate.j - bossCenterJ) < 5) continue;
       cell = candidate;
       break;
     }
@@ -9581,8 +10470,8 @@
     if (distance <= stopDistance) return distance;
     let nx = summon.x + (dx / distance) * speed * dt;
     let nz = summon.z + (dz / distance) * speed * dt;
-    const ci = Math.round(nx + HALF);
-    const cj = Math.round(nz + HALF);
+    const ci = worldToI(nx);
+    const cj = worldToJ(nz);
     if (!inBounds(ci, cj) || isObstacle(ci, cj)) {
       nx = summon.x - (dz / distance) * speed * dt;
       nz = summon.z + (dx / distance) * speed * dt;
@@ -9718,8 +10607,8 @@
     }
     if (state.over) return;
 
-    summon.x = Math.max(-HALF + 2, Math.min(HALF - 2, summon.x));
-    summon.z = Math.max(-HALF + 2, Math.min(HALF - 2, summon.z));
+    summon.x = Math.max(-HALF_X + 2, Math.min(HALF_X - 2, summon.x));
+    summon.z = Math.max(-HALF_Z + 2, Math.min(HALF_Z - 2, summon.z));
     summon.mesh.position.set(
       summon.x,
       0.62 + Math.sin(state.time * 3.4) * 0.035,
@@ -9757,8 +10646,10 @@
 
   function updateBlackWizard(b, dt, hp) {
     bossPlaneMat.opacity = 0.94 + Math.sin(state.time * 3) * 0.06;
-    b.x = cellX(BOSS_CELL.i);
-    b.z = cellZ(BOSS_CELL.j);
+    const centerI = state.mode === 'endless' ? Math.floor(HALF_X) : BOSS_CELL.i;
+    const centerJ = state.mode === 'endless' ? Math.floor(HALF_Z) : BOSS_CELL.j;
+    b.x = cellX(centerI);
+    b.z = cellZ(centerJ);
     bossMesh.position.set(b.x, 0, b.z);
     bossMesh.rotation.z = Math.sin(state.time * 1.9) * 0.02;
     const displayScale = b.blackWizardPose === 'idle'
@@ -9834,8 +10725,8 @@
     let fallback = null;
     let fallbackDistance = -1;
     for (let tries = 0; tries < 80; tries++) {
-      const i = 3 + randInt(N - 6);
-      const j = 3 + randInt(N - 6);
+      const i = 3 + randInt(Math.max(1, BOARD_W - 6));
+      const j = 3 + randInt(Math.max(1, BOARD_H - 6));
       if (isObstacle(i, j)) continue;
       const x = cellX(i);
       const z = cellZ(j);
@@ -9846,11 +10737,13 @@
       }
       if (distance >= STORM_EAGLE_DASH_MIN_DISTANCE) return { i, j, x, z };
     }
+    const fallbackI = state.mode === 'endless' ? Math.floor(HALF_X) : BOSS_CELL.i;
+    const fallbackJ = state.mode === 'endless' ? Math.floor(HALF_Z) : BOSS_CELL.j;
     return fallback || {
-      i: BOSS_CELL.i,
-      j: BOSS_CELL.j,
-      x: cellX(BOSS_CELL.i),
-      z: cellZ(BOSS_CELL.j),
+      i: fallbackI,
+      j: fallbackJ,
+      x: cellX(fallbackI),
+      z: cellZ(fallbackJ),
     };
   }
 
@@ -9919,8 +10812,8 @@
 
       // 羽毛会穿过多地图障碍，只在地图边界和寿命结束时回收。
       let dead = feather.life <= 0 ||
-        Math.abs(feather.x) > HALF + 2 ||
-        Math.abs(feather.z) > HALF + 2;
+        Math.abs(feather.x) > HALF_X + 2 ||
+        Math.abs(feather.z) > HALF_Z + 2;
       if (!dead && bodyDistanceSq(feather.x, feather.z) <
         STORM_EAGLE_FEATHER_RADIUS * STORM_EAGLE_FEATHER_RADIUS) {
         damage(1, 'projectile');
@@ -10060,12 +10953,12 @@
 
       let dead;
       if (b.blackCurse) {
-        dead = b.x < -HALF - 10 || b.x > HALF + 10 ||
-          b.z < -HALF - 10 || b.z > HALF + 10 ||
-          isObstacle(Math.round(b.x + HALF), Math.round(b.z + HALF));
+        dead = b.x < -HALF_X - 10 || b.x > HALF_X + 10 ||
+          b.z < -HALF_Z - 10 || b.z > HALF_Z + 10 ||
+          isObstacle(worldToI(b.x), worldToJ(b.z));
       } else {
-        dead = b.life <= 0 || Math.abs(b.x) > HALF + 1 || Math.abs(b.z) > HALF + 1 ||
-          isObstacle(Math.round(b.x + HALF), Math.round(b.z + HALF)); // 木桩挡弹
+        dead = b.life <= 0 || Math.abs(b.x) > HALF_X + 1 || Math.abs(b.z) > HALF_Z + 1 ||
+          isObstacle(worldToI(b.x), worldToJ(b.z)); // 木桩挡弹
       }
       const hitRadius = b.blackCurse
         ? BLACK_CURSE_BULLET_HIT_RADIUS
@@ -10082,7 +10975,7 @@
   }
 
   // 第三关小怪的能量豆：直线飞向蛇头，体型比 Boss 弹幕更大
-  function spawnPod(x, z, tx, tz, scale = 1) {
+  function spawnPod(x, z, tx, tz, scale = 1, gold = false) {
     const mesh = podPool.find((m) => !m.visible);
     if (!mesh) return;
     const dx = tx - x;
@@ -10092,6 +10985,9 @@
     mesh.visible = true;
     mesh.scale.setScalar(scale);
     mesh.position.set(x, 0.55, z);
+    mesh.material.color.setHex(gold ? 0xffd45a : 0xa8ff9e);
+    mesh.material.emissive.setHex(gold ? 0xc47a0a : 0x3fbf4a);
+    mesh.material.emissiveIntensity = gold ? 2 : 1.4;
     state.pods.push({
       mesh, x, z,
       vx: (dx / len) * speed, vz: (dz / len) * speed,
@@ -10107,8 +11003,8 @@
       b.z += b.vz * dt;
       b.mesh.position.set(b.x, 0.55, b.z);
 
-      let dead = b.life <= 0 || Math.abs(b.x) > HALF + 1 || Math.abs(b.z) > HALF + 1 ||
-        isObstacle(Math.round(b.x + HALF), Math.round(b.z + HALF)); // 木桩挡豆
+      let dead = b.life <= 0 || Math.abs(b.x) > HALF_X + 1 || Math.abs(b.z) > HALF_Z + 1 ||
+        isObstacle(worldToI(b.x), worldToJ(b.z)); // 木桩挡豆
       if (!dead && bodyDistanceSq(b.x, b.z) < 0.72 * 0.72) {
         dead = true;
         damage(1, 'projectile');
@@ -10158,9 +11054,10 @@
   }
 
   function chooseStormAnchor(used = [], avoidBoss = false, footprint = 2) {
-    const head = state.cells[0] || { i: HALF, j: HALF };
-    const footprintSize = Math.max(2, Math.min(N - 2, Math.floor(footprint)));
-    const maxAnchor = N - footprintSize;
+    const head = state.cells[0] || { i: Math.floor(HALF_X), j: Math.floor(HALF_Z) };
+    const footprintSize = Math.max(2, Math.min(BOARD_H - 2, Math.floor(footprint)));
+    const maxAnchorI = BOARD_W - footprintSize;
+    const maxAnchorJ = BOARD_H - footprintSize;
     const scatter = Math.max(3, Math.ceil(footprintSize / 2));
     for (let tries = 0; tries < 80; tries++) {
       let i;
@@ -10169,14 +11066,16 @@
         i = head.i + randInt(scatter * 2 + 1) - scatter;
         j = head.j + randInt(scatter * 2 + 1) - scatter;
       } else {
-        i = 1 + randInt(Math.max(1, maxAnchor));
-        j = 1 + randInt(Math.max(1, maxAnchor));
+        i = 1 + randInt(Math.max(1, maxAnchorI - 1));
+        j = 1 + randInt(Math.max(1, maxAnchorJ - 1));
       }
-      i = Math.max(1, Math.min(maxAnchor, i));
-      j = Math.max(1, Math.min(maxAnchor, j));
+      i = Math.max(1, Math.min(maxAnchorI, i));
+      j = Math.max(1, Math.min(maxAnchorJ, j));
+      const bossI = state.mode === 'endless' ? Math.floor(HALF_X) : BOSS_CELL.i;
+      const bossJ = state.mode === 'endless' ? Math.floor(HALF_Z) : BOSS_CELL.j;
       if (avoidBoss &&
-        Math.abs(i - BOSS_CELL.i) < footprintSize + 2 &&
-        Math.abs(j - BOSS_CELL.j) < footprintSize + 2) {
+        Math.abs(i - bossI) < footprintSize + 2 &&
+        Math.abs(j - bossJ) < footprintSize + 2) {
         continue;
       }
       if (used.some((anchor) => (
@@ -10187,7 +11086,7 @@
       }
       return { i, j };
     }
-    return { i: N - 5, j: N - 5 };
+    return { i: BOARD_W - 5, j: BOARD_H - 5 };
   }
 
   function showStormWarning(anchor, kind, duration) {
@@ -10416,8 +11315,8 @@
         bolt.z
       );
       bolt.mesh.scale.setScalar(0.9 + Math.sin(state.time * 22 + bolt.phase) * 0.12);
-      const ci = Math.round(bolt.x + HALF);
-      const cj = Math.round(bolt.z + HALF);
+      const ci = worldToI(bolt.x);
+      const cj = worldToJ(bolt.z);
       let dead = bolt.life <= 0 || !inBounds(ci, cj) || isObstacle(ci, cj);
       if (!dead && bodyDistanceSq(bolt.x, bolt.z) < 0.64 * 0.64) {
         damage(1, 'projectile');
@@ -10453,8 +11352,8 @@
       b.x += b.vx * dt;
       b.z += b.vz * dt;
       b.mesh.position.set(b.x, 0.55, b.z);
-      const ci = Math.round(b.x + HALF);
-      const cj = Math.round(b.z + HALF);
+      const ci = worldToI(b.x);
+      const cj = worldToJ(b.z);
       let dead = !inBounds(ci, cj) || isObstacle(ci, cj);
       if (!dead && bodyDistanceSq(b.x, b.z) < GHOST_BULLET_HIT_RADIUS * GHOST_BULLET_HIT_RADIUS) {
         damage(1, 'projectile');
@@ -10468,7 +11367,7 @@
 
   function fireEnergy() {
     if (state.over || state.paused) return;
-    if (state.cells.length <= 4) {
+    if (!canSpendBody(ENERGY_BALL_COST, 2)) {
       toast('体长不足', '超过 4 节才能释放能量波（消耗 3 节）');
       return;
     }
@@ -10477,8 +11376,7 @@
     if (!mesh) return;
 
     state.energyCd = ENERGY_BALL_COOLDOWN;
-    for (let k = 0; k < ENERGY_BALL_COST; k++) state.cells.pop();
-    state.prevTail = null;
+    if (!spendBody(ENERGY_BALL_COST, 2)) return;
     updateHud();
 
     const from = headPosition();
@@ -10497,8 +11395,8 @@
   }
 
   function explodeEnergyAt(x, z) {
-    const ci = Math.round(x + HALF);
-    const cj = Math.round(z + HALF);
+    const ci = worldToI(x);
+    const cj = worldToJ(z);
     for (const enemy of state.enemies) {
       if (!enemy.alive || isEnemyInvulnerable(enemy)) continue;
       if (Math.abs(enemy.i - ci) <= 1 && Math.abs(enemy.j - cj) <= 1) {
@@ -10528,9 +11426,9 @@
       orb.mesh.position.set(orb.x, 0.6, orb.z);
       orb.mesh.rotation.y += dt * 3;
 
-      const ci = Math.round(orb.x + HALF);
-      const cj = Math.round(orb.z + HALF);
-      let boom = orb.life <= 0 || Math.abs(orb.x) > HALF + 1 || Math.abs(orb.z) > HALF + 1 ||
+      const ci = worldToI(orb.x);
+      const cj = worldToJ(orb.z);
+      let boom = orb.life <= 0 || Math.abs(orb.x) > HALF_X + 1 || Math.abs(orb.z) > HALF_Z + 1 ||
         !inBounds(ci, cj) || isObstacle(ci, cj);
 
       if (!boom) {
@@ -10704,8 +11602,8 @@
         }
       }
 
-      const ci = Math.round(b.x + HALF);
-      const cj = Math.round(b.z + HALF);
+      const ci = worldToI(b.x);
+      const cj = worldToJ(b.z);
       let burstSpawned = false;
       let dead = b.life <= 0 || !inBounds(ci, cj);
       if (!dead && b.fire) {
@@ -10965,11 +11863,15 @@
 
   function updateCamera(dt) {
     const aspect = window.innerWidth / Math.max(1, window.innerHeight);
-    let halfH = viewMode === 'full' ? HALF + 2.2 : 12;
+    let halfH = viewMode === 'full' ? HALF_Z + 2.2 : 12;
     let halfW = halfH * aspect;
-    if (viewMode === 'full' && halfW < HALF + 1.5) {
-      halfW = HALF + 1.5;
+    if (viewMode === 'full' && halfW < HALF_X + 1.5) {
+      halfW = HALF_X + 1.5;
       halfH = halfW / aspect;
+    }
+    if (viewMode === 'full' && halfH < HALF_Z + 1.5) {
+      halfH = HALF_Z + 1.5;
+      halfW = halfH * aspect;
     }
 
     camera.left = -halfW;
@@ -10980,8 +11882,8 @@
     if (viewMode === 'follow') {
       headPosition(_tmpA);
       camTarget.lerp(_tmpA, Math.min(1, dt * 4));
-      const maxX = Math.max(0, HALF - halfW + 0.5);
-      const maxZ = Math.max(0, HALF - halfH + 0.5);
+      const maxX = Math.max(0, HALF_X - halfW + 0.5);
+      const maxZ = Math.max(0, HALF_Z - halfH + 0.5);
       camera.position.set(
         Math.max(-maxX, Math.min(maxX, camTarget.x)),
         80,
@@ -10999,7 +11901,11 @@
   }
 
   // ---------- 流程 ----------
-  function resetGame(startLevelIndex = DEBUG_START_LEVEL) {
+  function resetGame(startLevelIndex = DEBUG_START_LEVEL, requestedMode = 'campaign') {
+    state.mode = requestedMode === 'endless' ? 'endless' : 'campaign';
+    configureBoard(state.mode);
+    clearCombatResidue();
+    clearEndlessHazards();
     state.cells.length = 0;
     for (let k = 0; k < START_LEN; k++) state.cells.push({ i: 22, j: 34 + k });
     state.dir = { i: 0, j: -1 };
@@ -11031,6 +11937,24 @@
     state.booms.length = 0;
     state.energyCd = 0;
     state.slowTimer = 0;
+    state.endlessStage = 1;
+    state.endlessBossTimer = ENDLESS_BOSS_FIRST_DELAY;
+    state.endlessBossWarning = 0;
+    state.endlessBossIndex = 0;
+    state.endlessBossCycle = 1;
+    state.endlessBossesDefeated = 0;
+    state.endlessBossCooldown = 0;
+    state.endlessBossPending = null;
+    state.endlessSpawnTimer = 2.5;
+    state.endlessHazardTimer = 0;
+    state.endlessWallTimer = ENDLESS_WALL_INTERVAL;
+    state.endlessMoverTimer = ENDLESS_MOVER_DELAY;
+    state.endlessFreezeTimer = 0;
+    state.endlessStoredSegments = 0;
+    state.endlessRush = 0;
+    state.endlessFoods = 0;
+    state.endlessRunTime = 0;
+    clearEndlessHazards();
     state.clearedNotified.clear();
     state.roomActive = false;
     state.roomTimer = 0;
@@ -11052,8 +11976,16 @@
     state.enemies = Array.from({ length: MAX_ENEMIES }, () => ({ alive: false, i: 0, j: 0, x: 0, z: 0, cool: 0, bob: 0 }));
 
     el.overlay.classList.remove('show');
-    const safeStartLevel = Math.max(0, Math.min(ROOM_COUNT - 1, Number(startLevelIndex) || 0));
-    startLevel(safeStartLevel);
+    if (el.endlessHistory) el.endlessHistory.hidden = true;
+    if (el.overlayMap) el.overlayMap.hidden = false;
+    if (el.overlayRestart) el.overlayRestart.textContent = '重新开始';
+    if (el.overlayMenu) el.overlayMenu.textContent = '回到主菜单';
+    if (state.mode === 'endless') {
+      startEndlessArena();
+    } else {
+      const safeStartLevel = Math.max(0, Math.min(ROOM_COUNT - 1, Number(startLevelIndex) || 0));
+      startLevel(safeStartLevel);
+    }
   }
 
   function formatDuration(sec) {
@@ -11075,6 +12007,33 @@
 
   function gameOver(reason) {
     state.over = true;
+    if (state.mode === 'endless') {
+      const record = {
+        score: Math.max(0, Math.floor(state.score)),
+        time: state.endlessRunTime,
+        kills: state.kills,
+        foods: state.endlessFoods,
+        bossKills: state.endlessBossesDefeated,
+        cycle: state.endlessBossCycle,
+        date: Date.now(),
+      };
+      const entries = saveEndlessRecord(record);
+      el.ovtitle.textContent = '无尽征途结束';
+      el.ovsub.textContent = reason;
+      el.ovscore.textContent = `${record.score.toLocaleString('zh-CN')} 分`;
+      el.ovscore.classList.remove('rating-stars');
+      el.ovtime.textContent = `存活 ${formatLevelTime(record.time)}`;
+      el.ovdetail.textContent =
+        `体长 ${state.cells.length} · 击杀 ${record.kills} · 食物 ${record.foods} · ` +
+        `首领 ${record.bossKills} · 循环 ${record.cycle}`;
+      renderEndlessHistory(entries);
+      el.overlayContinue.hidden = true;
+      if (el.overlayMap) el.overlayMap.hidden = true;
+      if (el.overlayRestart) el.overlayRestart.textContent = '再来一局';
+      if (el.overlayMenu) el.overlayMenu.textContent = '主菜单';
+      el.overlay.classList.add('show');
+      return;
+    }
     saveBest();
     el.ovtitle.textContent = '被吞掉了';
     el.ovsub.textContent = reason;
@@ -11082,6 +12041,11 @@
     const position = campaignPosition(state.level);
     el.ovdetail.textContent = `抵达 ${position.region + 1}-${position.node} · 受伤 ${state.damageTaken} 次 · 击杀 ${state.kills} · 吃豆 ${state.eaten}`;
     el.overlayContinue.hidden = true;
+    if (el.overlayMap) el.overlayMap.hidden = false;
+    if (el.overlayRestart) el.overlayRestart.textContent = '重新开始';
+    if (el.overlayMenu) el.overlayMenu.textContent = '回到主菜单';
+    if (el.endlessHistory) el.endlessHistory.hidden = true;
+    el.ovscore.classList.remove('rating-stars');
     el.overlay.classList.add('show');
   }
 
@@ -11118,6 +12082,7 @@
       if (timerSecond !== state.timerDisplayedSecond && el.levelTime) {
         state.timerDisplayedSecond = timerSecond;
         el.levelTime.textContent = formatLevelTime(state.levelTime);
+        if (state.mode === 'endless') updateHud();
       }
       state.shootCd = Math.max(0, state.shootCd - dt);
       state.invuln = Math.max(0, state.invuln - dt);
@@ -11130,6 +12095,8 @@
       state.frostEffectTimer = Math.max(0, state.frostEffectTimer - dt);
       updateSpeedBoost(dt);
       updatePurpleTeleportHoles(dt);
+      updateEndlessDirector(dt);
+      updateEndlessBossCycle(dt);
       skillHudRevealTimer = Math.max(0, skillHudRevealTimer - dt);
       playerFrostRig.visible = state.frostEffectTimer > 0;
       if (playerFrostRig.visible) {
@@ -11178,6 +12145,7 @@
       updateAbyssLordArena(dt);
       updateAbyssEnemyAbilities(dt);
       updateBlackGorgeEffects(dt);
+      updateEndlessHazards(dt);
       updateBullets(dt);
       updateFireTrails(dt);
       updateEnergyOrbs(dt);
@@ -11188,8 +12156,10 @@
       updatePellets();
       updateSkillOrb(dt);
       updateDoor(dt);
-      checkClear();
-      checkDoor();
+      if (state.mode !== 'endless') {
+        checkClear();
+        checkDoor();
+      }
       updateCamera(dt);
     } else if (state.paused) {
       updateDoor(dt);
@@ -11225,6 +12195,7 @@
     isObstacle,
     evaluateLevelStars,
     getEnemyStats: (type) => ({ ...enemyStats(type) }),
+    getEndlessEnemyHp: (type) => endlessEnemyHp(enemyStats(type).hp),
     chooseRespawnEnemyType,
     clearObstacles: () => obstacles.clear(),
     spawnIceObstacle,
@@ -11529,5 +12500,34 @@
     clock.getDelta(); // 清掉暂停期间累积的 delta
     state.paused = false;
   };
+  window.startDevourEndless = () => {
+    resetGame(0, 'endless');
+    showHelp();
+    clock.getDelta();
+    state.paused = false;
+  };
+  window.DevourEndless = {
+    start: window.startDevourEndless,
+    getBestScore: () => endlessBest().score,
+    getBestTime: () => endlessBest().time,
+    getHistory: () => loadEndlessHistory(),
+    getSnapshot: () => ({
+      mode: state.mode,
+      boardWidth: BOARD_W,
+      boardHeight: BOARD_H,
+      time: state.endlessRunTime,
+      foods: state.endlessFoods,
+      storedSegments: state.endlessStoredSegments,
+      bossIndex: state.endlessBossIndex,
+      bossCycle: state.endlessBossCycle,
+      bossPending: state.endlessBossPending,
+    }),
+  };
+  window.__devourApi.startEndless = window.startDevourEndless;
+  window.__devourApi.spawnEndlessWall = spawnEndlessWall;
+  window.__devourApi.spawnEndlessMover = spawnEndlessMover;
+  window.__devourApi.spawnEndlessEnemy = spawnEndlessEnemy;
+  window.__devourApi.queueEndlessBoss = queueEndlessBoss;
+  window.__devourApi.spawnEndlessBoss = spawnEndlessBoss;
   renderer.setAnimationLoop(tick);
 })();

@@ -3,7 +3,7 @@
   'use strict';
 
   const STORAGE_KEY = 'devour-skills-v2';
-  const ENABLE_ALL_SKILLS_FOR_TESTING = true;
+  const ENABLE_ALL_SKILLS_FOR_TESTING = false;
   const TEST_SHIELD_FIRE = new URLSearchParams(window.location.search).get('skills') === 'shield-fire';
   const TEST_ALL_SKILLS = new URLSearchParams(window.location.search).get('skills') === 'all';
   const SKILLS = {
