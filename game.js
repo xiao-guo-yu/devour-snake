@@ -5759,8 +5759,8 @@
     for (let k = 0; k < 8; k++) spawnPellet();
     for (let k = 0; k < 5; k++) spawnEndlessWall(true);
     for (let k = 0; k < ENDLESS_INITIAL_ENEMIES; k++) spawnEndlessEnemy();
-    viewMode = 'follow';
-    if (el.mode) el.mode.textContent = '视角：跟随（F 切换）';
+    viewMode = 'full';
+    if (el.mode) el.mode.textContent = '视角：全图（F 切换）';
     showLevelIntro('ENDLESS RUN · 80 × 45', '无尽征途', '生存、吞噬、迎战十大首领');
     updateHud();
     revealSkillHud();
