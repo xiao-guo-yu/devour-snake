@@ -2992,8 +2992,12 @@
     const plane = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 5.4), bossPlaneMat);
     plane.rotation.x = -Math.PI / 2;
     plane.position.y = 0.62;
+    plane.frustumCulled = false;
+    plane.renderOrder = 5;
     bossMesh.add(plane);
   }
+  bossMesh.frustumCulled = false;
+  bossMesh.renderOrder = 5;
   bossMesh.visible = false;
   scene.add(bossMesh);
 
@@ -8677,13 +8681,13 @@
       b.x = b.jumpFrom.x;
       b.z = b.jumpFrom.z;
       const takeoff = Math.min(1, t / 0.12);
-      bossMesh.visible = takeoff < 1;
-      b.jumpHidden = takeoff >= 1;
-      if (!b.jumpHidden) {
-        bossMesh.position.set(b.x, Math.sin(takeoff * Math.PI * 0.5) * 2.8, b.z);
-        bossMesh.rotation.z = takeoff * 0.08;
-        bossMesh.scale.setScalar(COLOSSUS_RENDER_SCALE + takeoff * 0.225);
-      }
+      // 手机横屏画面较小，起跳后继续显示 Boss，避免主模型完全消失。
+      bossMesh.visible = true;
+      b.jumpHidden = false;
+      const jumpArc = Math.sin(t * Math.PI);
+      bossMesh.position.set(b.x, 0.8 + jumpArc * 3.2, b.z);
+      bossMesh.rotation.z = Math.sin(t * Math.PI * 2) * 0.06;
+      bossMesh.scale.setScalar(COLOSSUS_RENDER_SCALE * (1 + jumpArc * 0.08));
 
       colossusShadow.visible = true;
       colossusShadow.position.set(b.jumpTo.x, 0.16, b.jumpTo.z);
@@ -12169,7 +12173,13 @@
   }
 
   window.addEventListener('resize', () => {
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(window.innerWidth, window.innerHeight);
+    updateCamera(0);
+    if (state.phase === 'boss' && state.boss?.alive && bossPlaneMat) {
+      bossPlaneMat.needsUpdate = true;
+    }
+    requestAnimationFrame(() => renderer.render(scene, camera));
   });
 
   resetGame();
@@ -12530,5 +12540,12 @@
   window.__devourApi.spawnEndlessEnemy = spawnEndlessEnemy;
   window.__devourApi.queueEndlessBoss = queueEndlessBoss;
   window.__devourApi.spawnEndlessBoss = spawnEndlessBoss;
+  window.__devourApi.getBossVisualState = () => ({
+    visible: bossMesh.visible,
+    scale: bossMesh.scale.toArray(),
+    position: bossMesh.position.toArray(),
+    opacity: bossPlaneMat?.opacity ?? null,
+    hasTexture: Boolean(bossPlaneMat?.map),
+  });
   renderer.setAnimationLoop(tick);
 })();

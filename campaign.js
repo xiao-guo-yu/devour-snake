@@ -4,7 +4,7 @@
 
   const STORAGE_KEY = 'devour-campaign-v2';
   const UNLOCK_PARAM = new URLSearchParams(window.location.search).get('unlock');
-  const UNLOCK_ALL_LEVELS = UNLOCK_PARAM !== 'normal';
+  const UNLOCK_ALL_LEVELS = UNLOCK_PARAM === 'all';
   const REGIONS = [
     {
       id: 'green',
